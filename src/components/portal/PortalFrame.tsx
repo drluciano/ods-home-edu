@@ -11,7 +11,7 @@ type PortalFrameProps = {
 	children: React.ReactNode;
 };
 
-/** Page frame shared by the portal and the manage back ends: header band, sign-out, content column. */
+/** Page frame shared by the portal pages: header band, sign-out, content column. */
 export default function PortalFrame({ label, title, email, back, children }: Readonly<PortalFrameProps>) {
 	return (
 		<section className='relative min-h-svh'>

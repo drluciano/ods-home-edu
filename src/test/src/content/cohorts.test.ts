@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { cohortBanner, cohortState, startLabel, toDateInput, windowLabel } from '@/content/cohorts';
-import { cohortData, cohortSchema } from '@/app/api/protected/manage/validation';
 
 const window = { opensAt: '2027-01-01T00:00:00.000Z', closesAt: '2027-01-31T23:59:59.999Z' };
 
@@ -18,34 +17,6 @@ describe('cohort windows', () => {
 		expect(windowLabel(window, new Date('2027-03-01'))).toBe('Closed 31 Jan 2027');
 		expect(startLabel({ startsOn: null })).toBe('Start date TBD');
 		expect(toDateInput(window.closesAt)).toBe('2027-01-31');
-	});
-});
-
-describe('cohortSchema', () => {
-	const valid = {
-		slug: 'cohort-3',
-		name: 'Cohort 3',
-		opensOn: '2027-01-01',
-		closesOn: '2027-01-31',
-		startsOn: '',
-		tracks: ['Software Engineering']
-	};
-
-	it('accepts a valid cohort and spans whole UTC days', () => {
-		const parsed = cohortSchema.parse(valid);
-		const data = cohortData(parsed);
-		expect(data.opensAt.toISOString()).toBe('2027-01-01T00:00:00.000Z');
-		expect(data.closesAt.toISOString()).toBe('2027-01-31T23:59:59.999Z');
-		expect(data.startsOn).toBeNull();
-	});
-
-	it('rejects a window that closes before it opens', () => {
-		expect(cohortSchema.safeParse({ ...valid, closesOn: '2026-12-31' }).success).toBe(false);
-	});
-
-	it('rejects unknown or missing tracks', () => {
-		expect(cohortSchema.safeParse({ ...valid, tracks: [] }).success).toBe(false);
-		expect(cohortSchema.safeParse({ ...valid, tracks: ['Underwater Basket Weaving'] }).success).toBe(false);
 	});
 });
 

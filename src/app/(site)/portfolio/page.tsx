@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function PortfolioPage() {
-	// Products are edited in /manage/portfolio, so read them on every request rather than at build time.
+	// Products live in the database and can change without a deploy, so read them on every request rather than at build time.
 	await connection();
 	const products = await db.product.findMany({
 		where: { published: true },

@@ -41,9 +41,7 @@ export default function SiteNav({ banner, account }: Readonly<SiteNavProps>) {
 	// The banner folds away once the page scrolls or the mobile menu opens, so the bar stays slim.
 	const showBanner = !!banner && !scrolled && !open;
 
-	const accountLinks: { href: string; label: string }[] = account
-		? [{ href: '/portal', label: 'My portal' }, ...account.areas.map((a) => ({ href: a.href, label: a.label }))]
-		: [];
+	const accountLinks: { href: string; label: string }[] = account ? [{ href: '/portal', label: 'My portal' }] : [];
 	const mobileLinks = [...navLinks, ...accountLinks];
 
 	return (
