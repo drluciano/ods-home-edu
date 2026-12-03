@@ -1,6 +1,8 @@
 # ODS Home
 
-The public website and portal for the XVIII Airborne Corps Operational Data Section (ODS). The site explains who we are and what our agile teams build. The portal is where people submit problems for us to consider and apply to a cohort. The back ends under `/manage` are where the team triages problems, reviews applications, runs application windows, and keeps the product portfolio up to date.
+The public website and portal for the XVIII Airborne Corps Operational Data Section (ODS). The site explains who we are and what our agile teams build. The portal is where people submit problems for us to consider and apply to a cohort. The back ends under `/manage`, where the team triages problems, reviews applications, runs application windows, and keeps the product portfolio up to date, are **not in this repo**.
+
+> **Student build.** This is the teaching copy of ODS Home. Signing in, the portal, applying to a cohort, and submitting a problem all work. The `/manage` back ends (pages, their APIs under `api/protected/manage/`, and `components/manage/`) were removed so students can rebuild them from the user stories in the issue tracker. The database schema, seeded roles, the sample cohort and product, and the role and permission helpers in `src/access/` are kept for the students to build on. Sections below that describe `/manage` describe the target, not the current code.
 
 The app is built on **Primus**, the XVIII ABC starter app (Next.js, NextAuth, PostgreSQL, Docker, STIG-aligned). Everything Primus documents in [`documentation/`](documentation) still applies unless this README says otherwise.
 
@@ -29,15 +31,15 @@ The design plan for the database, roles, and back ends lives in the [plan doc](h
 | --- | --- | --- |
 | Public site | `/`, `/about`, `/tracks`, `/problems`, `/portfolio` | Everyone |
 | Portal | `/portal`, `/portal/apply`, `/portal/problems/new`, `/portal/problems/[reference]` | Anyone signed in |
-| Problem back end | `/manage/problems`, `/manage/problems/[reference]` | `problems:read` (triage needs `problems:triage`) |
-| Application back end | `/manage/applications`, `/manage/applications/[reference]` | `applications:read` (status changes need `applications:review`) |
-| Cohort back end | `/manage/cohorts` | `cohorts:manage` |
-| Portfolio back end | `/manage/portfolio` | `portfolio:manage` |
-| People back end | `/manage/people` | `roles:grant` |
+| Problem back end (to build) | `/manage/problems`, `/manage/problems/[reference]` | `problems:read` (triage needs `problems:triage`) |
+| Application back end (to build) | `/manage/applications`, `/manage/applications/[reference]` | `applications:read` (status changes need `applications:review`) |
+| Cohort back end (to build) | `/manage/cohorts` | `cohorts:manage` |
+| Portfolio back end (to build) | `/manage/portfolio` | `portfolio:manage` |
+| People back end (to build) | `/manage/people` | `roles:grant` |
 
-The portal shows each person their own problem submissions and cohort applications with their current status, plus links to any back ends their roles allow. The `/manage` layout sends signed-out visitors to the sign-in screen and returns a 404 to signed-in users who hold no manage permission. Each page and API route also checks its own permission on the server.
+The portal shows each person their own problem submissions and cohort applications with their current status. Once built, it also links to any back ends their roles allow. The `/manage` layout sends signed-out visitors to the sign-in screen and returns a 404 to signed-in users who hold no manage permission. Each page and API route also checks its own permission on the server.
 
-APIs live under `src/app/api/protected/`. The submitter and reviewer routes are `applications`, `problems`, and `problems/[reference]/withdraw`. The back-end routes live under `manage/` (`problems`, `applications`, `cohorts`, `products`, `people`).
+APIs live under `src/app/api/protected/`. The submitter and reviewer routes are `applications`, `problems`, and `problems/[reference]/withdraw`. The back-end routes will live under `manage/` (`problems`, `applications`, `cohorts`, `products`, `people`).
 
 ## Getting started
 
@@ -86,7 +88,7 @@ Sign-in proves who someone is. What they can do comes from roles stored in our o
   - `getViewer()` reads the session and the person's roles fresh on every request, so a role change applies on the next page load.
   - `requirePagePermission()` returns a 404 to anyone without the permission.
   - `requireApiPermission()` returns 401 when signed out and 403 when the person lacks the permission.
-- **Granting roles.** Use the `/manage/people` page, or `npm run roles:grant -- <email> <role>` for the first admin. The person has to have signed in once. An admin can't remove their own admin role.
+- **Granting roles.** Use `npm run roles:grant -- <email> <role>` (the `/manage/people` page is a student exercise). The person has to have signed in once. An admin can't remove their own admin role.
 
 | Role | Permissions |
 | --- | --- |
@@ -140,7 +142,7 @@ There are two other ways a problem can leave the flow. A manager can mark it **D
 
 ## Cohorts and applications
 
-A cohort is an application window, managed at `/manage/cohorts`. Each cohort has a name, a slug, open and close dates, an optional training start date, and the tracks it offers.
+A cohort is an application window. Until `/manage/cohorts` is rebuilt, the only cohort is the sample "Next Cohort" from the migrations, open through 1 Feb 2027. Each cohort has a name, a slug, open and close dates, an optional training start date, and the tracks it offers.
 
 - **State comes from the dates.** A cohort is upcoming before it opens, open during its window, and closed after it. Dates are whole days in UTC: a window opens at the start of its first day and closes at the end of its last.
 - **One window at a time.** Windows can't overlap, so at most one cohort takes applications at once. The API refuses an overlapping window with a 409.
@@ -152,7 +154,7 @@ The four tracks (Product Management, Product Design, Software Engineering, Platf
 
 ## Product portfolio
 
-The `/portfolio` page reads published products from the `products` table. Portfolio managers add, edit, hide, and delete products at `/manage/portfolio`. Hiding (`published: false`) is the undoable option. A product with no tags shows a "More coming soon" tag, and an empty category or an odd number of cards shows a "More coming soon" card. Primus is seeded as the sample product.
+The `/portfolio` page reads published products from the `products` table. Portfolio managers will add, edit, hide, and delete products at `/manage/portfolio` once students rebuild it. Hiding (`published: false`) is the undoable option. A product with no tags shows a "More coming soon" tag, and an empty category or an odd number of cards shows a "More coming soon" card. Primus is seeded as the sample product.
 
 ## Site header
 

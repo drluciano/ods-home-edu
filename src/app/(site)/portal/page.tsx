@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { db } from '@/db';
 import { getViewer } from '@/access/server';
-import { manageAreasFor } from '@/access/permissions';
 import { getFeaturedCohort } from '@/utils/cohorts';
 import { cohortState, startLabel, windowLabel } from '@/content/cohorts';
 import { problemStatusHelp } from '@/content/problems';
@@ -57,7 +56,6 @@ export default async function PortalPage() {
 
 	const canApply =
 		cohort !== null && cohortState(cohort) === 'open' && !applications.some((a) => a.cohortId === cohort.id);
-	const areas = manageAreasFor(viewer.roles);
 	const firstName = viewer.name?.split(' ')[0] ?? 'there';
 
 	return (
@@ -158,25 +156,6 @@ export default async function PortalPage() {
 							<StatusRow label='Window' value={cohort ? windowLabel(cohort) : 'Closed'} accent />
 							<StatusRow label='Start' value={cohort ? startLabel(cohort) : 'TBD'} />
 						</CellGrid>
-
-						{areas.length > 0 && (
-							<div>
-								<Kicker as='p'>Manage</Kicker>
-								<CellGrid className='mt-4'>
-									{areas.map((area) => (
-										<Cell key={area.href}>
-											<Link href={area.href} className='group block px-5 py-5 transition-colors hover:bg-white/[0.03]'>
-												<span className='flex items-center justify-between text-sm'>
-													{area.label}
-													<span className='text-ods-muted transition-transform duration-300 group-hover:translate-x-1'>&rarr;</span>
-												</span>
-												<span className='mt-2 block text-xs leading-relaxed text-ods-muted'>{area.description}</span>
-											</Link>
-										</Cell>
-									))}
-								</CellGrid>
-							</div>
-						)}
 					</div>
 				</aside>
 			</div>

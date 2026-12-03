@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { can, manageAreasFor, permissionsFor } from '@/access/permissions';
+import { can, permissionsFor } from '@/access/permissions';
 
 describe('permissions', () => {
 	it('grants nothing to a user with no roles', () => {
 		expect(permissionsFor([]).size).toBe(0);
 		expect(can(undefined, 'problems:read')).toBe(false);
-		expect(manageAreasFor([])).toEqual([]);
 	});
 
 	it('combines permissions across several roles', () => {
@@ -25,16 +24,6 @@ describe('permissions', () => {
 		expect(can(['interviewer'], 'applications:read')).toBe(true);
 		expect(can(['interviewer'], 'applications:note')).toBe(true);
 		expect(can(['interviewer'], 'applications:review')).toBe(false);
-	});
-
-	it('gives admins every manage area', () => {
-		expect(manageAreasFor(['admin']).map((a) => a.href)).toEqual([
-			'/manage/problems',
-			'/manage/applications',
-			'/manage/cohorts',
-			'/manage/portfolio',
-			'/manage/people'
-		]);
 	});
 
 	it('ignores unknown role names', () => {

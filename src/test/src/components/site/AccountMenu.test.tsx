@@ -8,8 +8,7 @@ import { signOut } from '@/utils/auth';
 
 const account = {
 	name: 'Test User',
-	email: 'user@test.com',
-	areas: [{ href: '/manage/cohorts', label: 'Cohorts' }]
+	email: 'user@test.com'
 };
 
 describe('AccountMenu', () => {
@@ -18,7 +17,7 @@ describe('AccountMenu', () => {
 		expect(screen.getByRole('link', { name: /sign in/i })).toHaveAttribute('href', '/portal');
 	});
 
-	it('opens a menu with the portal, back ends, and sign out', () => {
+	it('opens a menu with the portal and sign out', () => {
 		render(<AccountMenu account={account} />);
 		const button = screen.getByRole('button', { name: /account menu/i });
 		expect(screen.queryByRole('menu')).not.toBeInTheDocument();
@@ -26,7 +25,6 @@ describe('AccountMenu', () => {
 		fireEvent.click(button);
 		expect(button).toHaveAttribute('aria-expanded', 'true');
 		expect(screen.getByRole('menuitem', { name: /my portal/i })).toHaveAttribute('href', '/portal');
-		expect(screen.getByRole('menuitem', { name: /cohorts/i })).toHaveAttribute('href', '/manage/cohorts');
 
 		fireEvent.click(screen.getByRole('menuitem', { name: /sign out/i }));
 		expect(signOut).toHaveBeenCalledWith({ callbackUrl: '/portal?message=logged-out' });
@@ -45,8 +43,8 @@ describe('AccountMenu', () => {
 		expect(screen.queryByRole('menu')).not.toBeInTheDocument();
 	});
 
-	it('hides the Manage section for people without back ends', () => {
-		render(<AccountMenu account={{ ...account, areas: [] }} />);
+	it('shows no Manage section', () => {
+		render(<AccountMenu account={account} />);
 		fireEvent.click(screen.getByRole('button', { name: /account menu/i }));
 		expect(screen.queryByText('Manage')).not.toBeInTheDocument();
 	});

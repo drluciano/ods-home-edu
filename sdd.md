@@ -90,7 +90,7 @@ Standard User - Any signed-in person. They can submit a problem or a cohort appl
 status of their own submissions, withdraw their own problems and delete their own account. They
 cannot see anyone else's records.
 
-Privileged roles (granted by an admin at /manage/people; a person can hold several):
+Privileged roles (granted with `npm run roles:grant`, and at /manage/people once rebuilt; a person can hold several):
 
 | Role | Can do |
 |---|---|

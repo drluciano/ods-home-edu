@@ -85,7 +85,7 @@ export const process = [
 
 /**
  * How a product looks on the public portfolio page. Products themselves live in the database
- * (the `products` table) and are edited by portfolio managers at /manage/portfolio.
+ * (the `products` table) and are managed in the database (the portfolio back end is a student exercise).
  */
 export type PortfolioItem = {
 	slug: string;
@@ -214,5 +214,5 @@ export const tracks: Track[] = [
 	}
 ];
 
-/** Every track a cohort can offer. Each cohort picks its tracks in /manage/cohorts. */
+/** Every track a cohort can offer. Each cohort picks its tracks. */
 export const trackNames = tracks.map((t) => t.name);

@@ -7,8 +7,6 @@ import { signOut } from '@/utils/auth';
 export type Account = {
 	name: string | null;
 	email: string;
-	/** Back ends this person can open, already filtered by permission on the server. */
-	areas: { href: string; label: string }[];
 } | null;
 
 const itemClass =
@@ -38,7 +36,7 @@ export function signOutToPortal() {
 	signOut({ callbackUrl: '/portal?message=logged-out' });
 }
 
-/** Top-right of the nav: a Sign in button, or a user menu with the portal, back ends, and Sign out. */
+/** Top-right of the nav: a Sign in button, or a user menu with the portal and Sign out. */
 export default function AccountMenu({ account }: Readonly<{ account: Account | undefined }>) {
 	const [open, setOpen] = useState(false);
 	const rootRef = useRef<HTMLDivElement>(null);
@@ -134,16 +132,6 @@ export default function AccountMenu({ account }: Readonly<{ account: Account | u
 							My portal <span aria-hidden='true'>&rarr;</span>
 						</Link>
 					</div>
-					{account.areas.length > 0 && (
-						<div className='border-t border-white/10 py-2'>
-							<p className='px-5 pb-1 pt-2 font-mono text-[10px] tracking-ods-tag text-white/40 uppercase'>Manage</p>
-							{account.areas.map((area) => (
-								<Link key={area.href} role='menuitem' href={area.href} onClick={() => setOpen(false)} className={itemClass}>
-									{area.label} <span aria-hidden='true'>&rarr;</span>
-								</Link>
-							))}
-						</div>
-					)}
 					<div className='border-t border-white/10 py-2'>
 						<button type='button' role='menuitem' onClick={signOutToPortal} className={itemClass}>
 							Sign out
