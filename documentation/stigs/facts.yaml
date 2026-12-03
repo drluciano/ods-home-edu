@@ -1,0 +1,1153 @@
+# Shared evidence for this application's ASD checklist. See CHECKLIST_GUIDE.md.
+#
+# Each fact: a `plain` sentence (dropped into comments with {fact:<id>}) and
+# `evidence` lines copied into finding_details by `cklb.py apply`. The
+# checklist holds only the evidence text, never fact IDs. An evidence line
+# belongs to one fact only. No CUI.
+#
+# ID prefixes:
+#   app-    This Application's code and config (src/, prisma/, infra/, Dockerfile)
+#   proc-   This Application's repo process (cDSO pipeline, SDD, docs)
+#   plat-   Fulcrum 5 platform, inherited by every app hosted on it. Copied from
+#           fulcrum-5-terraform docs/stigs/facts.yaml; `from:` names the source
+#           facts. Check for drift: cklb.py platform <fulcrum facts.yaml>
+#   ms-, army-  outside providers (Microsoft, Army services) cited directly
+#   fulcrum-  Fulcrum 5 platform team confirmations not yet in the Fulcrum facts
+#   <team>-  a fork team's own facts. Add them in their own section at the end.
+
+# === This Application: sign-in and sessions ================================
+
+app-signin-keycloak:
+  plain: This Application signs users in through an outside identity service with extra checks that stop a stolen or replayed sign-in response from being used.
+  evidence:
+  - "[code] src/auth.ts:58 checks: ['pkce', 'nonce'] (proof key and one-time number on every sign-in)"
+
+app-session-timeout:
+  plain: This Application ends a sign-in session after 10 minutes without activity.
+  evidence:
+  - '[code] src/auth.ts:65 maxAge: 10 * 60, // 10 minutes'
+  - '[code] src/auth.ts:66 updateAge: 0, // Update session each request'
+
+app-session-id:
+  plain: This Application gives every new session a fresh random identifier from the server and records that it was created.
+  evidence:
+  - '[code] src/auth.ts:72 const token = randomUUID();'
+  - '[code] src/auth.ts:74 logger.audit(`Session ${sessionRef(token)} created`);'
+
+app-max-sessions:
+  plain: This Application can limit how many sessions one user has open at once, refuses sign-in past that limit and records it.
+  evidence:
+  - '[code] src/auth.ts:152 if (env.MAX_CONCURRENT_SESSIONS_ALLOWED) {'
+  - "[code] src/auth.ts:172 logger.audit(`Unable to log in: User id ${user.id} has reached the maximum number of active sessions`, 'failure');"
+
+app-session-end:
+  plain: When a user signs out, This Application ends the session at once and records it, keeping the record for last-sign-in display and auditing.
+  evidence:
+  - '[code] src/auth.ts:32 expires: new Date()'
+  - '[code] src/auth.ts:41 logger.audit(`Session ${sessionRef(sessionToken)} ending for user id ${updatedSession.userId}`);'
+
+app-inactive-users:
+  plain: This Application refuses sign-in for a user account marked inactive and records the attempt. Inactive accounts are managed by EAMS-A; the app itself removes its privileged roles after 35 days without a sign-in.
+  evidence:
+  - '[code] src/auth.ts:125 if (user && user.isActive === false) {'
+
+# === Fulcrum 5 platform (inherited) ==========================================
+# Valid only for apps hosted on Fulcrum 5. Plain sentences say "our" for the
+# hosted app and its platform.
+
+plat-tls:
+  plain: Our websites only accept connections that use the newest encryption standard. Our websites refuse unencrypted connections.
+  from:
+  - tls13
+  - https-only
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Our websites only accept connections that use the newest encryption standard. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry tls13'
+  - '[inherited] Fulcrum 5 platform: Our websites refuse unencrypted connections. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry https-only'
+
+plat-no-public-access:
+  plain: Our websites have no public internet address. Our websites and their management tools are reachable only on an internal network address.
+  from:
+  - app-no-public-access
+  - ase-internal-lb
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Our websites have no public internet address. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry app-no-public-access'
+  - '[inherited] Fulcrum 5 platform: Our websites and their management tools are reachable only on an internal network address. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry ase-internal-lb'
+
+plat-client-cert:
+  plain: Our websites ask every visitor's browser for a certificate before connecting.
+  from:
+  - app-client-cert
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Our websites ask every visitor''s browser for a certificate before connecting. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry app-client-cert'
+
+plat-egress:
+  plain: Our websites' outbound traffic goes into our network and out through the Army's cloud boundary.
+  from:
+  - app-egress
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Our websites'' outbound traffic goes into our network and out through the Army''s cloud boundary. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry app-egress'
+
+plat-host-encryption:
+  plain: The servers under our websites encrypt traffic between themselves, turn off old encryption and run in the government-approved encryption mode.
+  from:
+  - ase-cluster-settings
+  evidence:
+  - '[inherited] Fulcrum 5 platform: The servers under our websites encrypt traffic between themselves, turn off old encryption and run in the government-approved encryption mode. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry ase-cluster-settings'
+
+plat-signin-provider:
+  plain: Users sign in through the Army's sign-in service (EAMS-A) with their Common Access Card.
+  from:
+  - signin-provider
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Users sign in through the Army''s sign-in service (EAMS-A) with their Common Access Card. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry signin-provider'
+
+plat-web-sessions:
+  plain: Each website ends a session after 15 minutes and allows at most three sessions per user at once.
+  from:
+  - web-session-settings
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Each website ends a session after 15 minutes and allows at most three sessions per user at once. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry web-session-settings'
+
+plat-web-logs:
+  plain: Every website sends all its logs and its performance numbers to our central log store. Terraform sends these logs to the Army-provided central log store (a Log Analytics workspace) and manages every log-sending setting, including ones first made by hand.
+  from:
+  - web-diagnostics
+  - diag-central-store
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Every website sends all its logs and its performance numbers to our central log store. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry web-diagnostics'
+  - '[inherited] Fulcrum 5 platform: Terraform sends these logs to the Army-provided central log store (a Log Analytics workspace) and manages every log-sending setting, including ones first made by hand. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry diag-central-store'
+
+plat-log-retention:
+  plain: The Army cloud team's central log store for our subscription keeps records for one year and needs our own encryption key to read them.
+  from:
+  - carmy-law-retention
+  evidence:
+  - '[inherited] Fulcrum 5 platform: The Army cloud team''s central log store for our subscription keeps records for one year and needs our own encryption key to read them. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry carmy-law-retention'
+
+plat-log-time-utc:
+  plain: Times in the central log store are always kept in Coordinated Universal Time (UTC), to a small fraction of a second.
+  from:
+  - ms-log-time-utc
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Times in the central log store are always kept in Coordinated Universal Time (UTC), to a small fraction of a second. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry ms-log-time-utc'
+
+plat-log-alerts:
+  plain: Each website, and the gateway in prod, has an alert that goes off when it sends no logs or metrics to the central log store for 60 minutes; Azure checks every 15 minutes. Metrics keep arriving with no visitors, so a quiet site does not set it off. It emails the platform team and the security officer. Security alerts also email the security officer named for ISSO and ISSM alerts, through a separate security alert group in each environment.
+  from:
+  - web-alert-no-logs
+  - alert-isso-group
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Each website, and the gateway in prod, has an alert that goes off when it sends no logs or metrics to the central log store for 60 minutes; Azure checks every 15 minutes. Metrics keep arriving with no visitors, so a quiet site does not set it off. It emails the platform team and the security officer. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry web-alert-no-logs'
+  - '[inherited] Fulcrum 5 platform: Security alerts also email the security officer named for ISSO and ISSM alerts, through a separate security alert group in each environment. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry alert-isso-group'
+
+plat-debug-off:
+  plain: Our websites turn off remote debugging, detailed error pages and step-by-step records of failed requests.
+  from:
+  - web-debug-off
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Our websites turn off remote debugging, detailed error pages and step-by-step records of failed requests. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry web-debug-off'
+
+plat-container-image:
+  plain: Our websites run our app as a container image; Microsoft runs the web server software. Our websites turn off the shared publishing logins and file transfer (FTP), so new versions arrive only as container images from our registry.
+  from:
+  - container-image
+  - web-publishing-off
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Our websites run our app as a container image; Microsoft runs the web server software. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry container-image'
+  - '[inherited] Fulcrum 5 platform: Our websites turn off the shared publishing logins and file transfer (FTP), so new versions arrive only as container images from our registry. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry web-publishing-off'
+
+plat-image-supply:
+  plain: The cDSO pipeline (the Army's shared build-and-scan service) builds, scans and uploads our app images, but the developer desktop can also upload them; each website switches to a new image as soon as one is uploaded under its name tag, and nothing checks the image's fingerprint or signature first.
+  from:
+  - web-image-supply
+  evidence:
+  - '[inherited] Fulcrum 5 platform: The cDSO pipeline (the Army''s shared build-and-scan service) builds, scans and uploads our app images, but the developer desktop can also upload them; each website switches to a new image as soon as one is uploaded under its name tag, and nothing checks the image''s fingerprint or signature first. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry web-image-supply'
+
+plat-db-audit:
+  plain: Every database server loads the audit add-on (pgaudit) when it starts, and Terraform refuses any setup that leaves it out. The audit add-on records every change to the database's structure, every change to users, roles and permissions, and every read and write of data, including the values used and reads of the database's own system tables. Every database server sends its audit records, all its other logs and its performance numbers to our central log store.
+  from:
+  - pg-pgaudit
+  - pg-audit-classes
+  - pg-diagnostics
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Every database server loads the audit add-on (pgaudit) when it starts, and Terraform refuses any setup that leaves it out. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry pg-pgaudit'
+  - '[inherited] Fulcrum 5 platform: The audit add-on records every change to the database''s structure, every change to users, roles and permissions, and every read and write of data, including the values used and reads of the database''s own system tables. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry pg-audit-classes'
+  - '[inherited] Fulcrum 5 platform: Every database server sends its audit records, all its other logs and its performance numbers to our central log store. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry pg-diagnostics'
+
+plat-db-private:
+  plain: The database cannot be reached from the internet, only from inside our private network.
+  from:
+  - pg-no-public-access
+  evidence:
+  - '[inherited] Fulcrum 5 platform: The database cannot be reached from the internet, only from inside our private network. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry pg-no-public-access'
+
+plat-db-encryption:
+  plain: Everything the database stores is encrypted with a key we control in our key vault. The database refuses unencrypted connections, and Microsoft supplies its certificate.
+  from:
+  - pg-cmk
+  - ms-pg-tls
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Everything the database stores is encrypted with a key we control in our key vault. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry pg-cmk'
+  - '[inherited] Fulcrum 5 platform: The database refuses unencrypted connections, and Microsoft supplies its certificate. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry ms-pg-tls'
+
+plat-db-admin-signin:
+  plain: People sign in to every database server with their own Microsoft Entra ID account (the Army's cloud sign-in system), using a short-lived sign-in token instead of a password.
+  from:
+  - pg-entra-auth
+  evidence:
+  - '[inherited] Fulcrum 5 platform: People sign in to every database server with their own Microsoft Entra ID account (the Army''s cloud sign-in system), using a short-lived sign-in token instead of a password. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry pg-entra-auth'
+
+plat-waf:
+  plain: In prod, our web firewall blocks requests that match its attack rules (block, or Prevention, mode); test has no gateway. Our web firewall uses Microsoft's standard set of attack-pattern rules. Microsoft's web firewall has rules against SQL injection, cross-site scripting and other common web attacks.
+  from:
+  - gw-waf-mode
+  - gw-crs
+  - ms-waf-attacks
+  evidence:
+  - '[inherited] Fulcrum 5 platform: In prod, our web firewall blocks requests that match its attack rules (block, or Prevention, mode); test has no gateway. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry gw-waf-mode'
+  - '[inherited] Fulcrum 5 platform: Our web firewall uses Microsoft''s standard set of attack-pattern rules. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry gw-crs'
+  - '[inherited] Fulcrum 5 platform: Microsoft''s web firewall has rules against SQL injection, cross-site scripting and other common web attacks. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry ms-waf-attacks'
+
+plat-waf-alert:
+  plain: In prod, an alert goes off within about five minutes when the web firewall matches or blocks a request, including senders blocked for sending too many requests. It emails the security officer and the platform team once when the hits start and once when they have stopped; test has no gateway.
+  from:
+  - gw-waf-alert
+  evidence:
+  - '[inherited] Fulcrum 5 platform: In prod, an alert goes off within about five minutes when the web firewall matches or blocks a request, including senders blocked for sending too many requests. It emails the security officer and the platform team once when the hits start and once when they have stopped; test has no gateway. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry gw-waf-alert'
+
+plat-ddos:
+  plain: Azure blocks network-level flooding for free, our gateway grows to up to 10 copies under load, and in prod our web firewall blocks any one sender that makes more than 1,000 requests in a minute.
+  from:
+  - gw-ddos
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Azure blocks network-level flooding for free, our gateway grows to up to 10 copies under load, and in prod our web firewall blocks any one sender that makes more than 1,000 requests in a minute. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry gw-ddos'
+
+plat-unclassified:
+  plain: Our system holds only unclassified information.
+  from:
+  - classification-unclassified
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Our system holds only unclassified information. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry classification-unclassified'
+
+plat-ccb:
+  plain: A signed Configuration Control Board charter is on file, and changes to the gateway go through it.
+  from:
+  - ccb-charter
+  evidence:
+  - '[inherited] Fulcrum 5 platform: A signed Configuration Control Board charter is on file, and changes to the gateway go through it. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry ccb-charter'
+
+plat-cloud-approved:
+  plain: Microsoft's government cloud is approved by the Department of Defense to hold our level of sensitive information. Microsoft runs the hardware, host operating system and platform software for the services we use.
+  from:
+  - ms-azgov-il5
+  - ms-shared-responsibility
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Microsoft''s government cloud is approved by the Department of Defense to hold our level of sensitive information. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry ms-azgov-il5'
+  - '[inherited] Fulcrum 5 platform: Microsoft runs the hardware, host operating system and platform software for the services we use. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry ms-shared-responsibility'
+
+plat-patching:
+  plain: Microsoft patches the servers and web software under our websites.
+  from:
+  - ms-app-patching
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Microsoft patches the servers and web software under our websites. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry ms-app-patching'
+
+plat-storage-fips:
+  plain: Microsoft stores our websites' content and settings encrypted, using a government-validated encryption module.
+  from:
+  - ms-app-storage-fips
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Microsoft stores our websites'' content and settings encrypted, using a government-validated encryption module. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry ms-app-storage-fips'
+
+plat-time-sync:
+  plain: Microsoft keeps its servers' clocks set from its own time servers. The Army runs time servers in the cloud that keep time from the Naval Observatory's official clocks.
+  from:
+  - ms-time-sync
+  - carmy-ntp
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Microsoft keeps its servers'' clocks set from its own time servers. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry ms-time-sync'
+  - '[inherited] Fulcrum 5 platform: The Army runs time servers in the cloud that keep time from the Naval Observatory''s official clocks. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry carmy-ntp'
+
+plat-admin-access:
+  plain: People get Azure access only by asking for a named role (read-only, contributor or owner) for one environment in the Army's account system, and their team's approval chain must approve it. Azure portal users start with read-only access; contributor or owner rights are switched on for at most eight hours with a written reason, and the owner role also needs another owner's approval. Anyone signing in to the Azure portal for our cloud accounts must use the Army sign-in page with a CAC or federal smart card and PIN.
+  from:
+  - carmy-roles
+  - carmy-pim
+  - carmy-portal-cac
+  evidence:
+  - '[inherited] Fulcrum 5 platform: People get Azure access only by asking for a named role (read-only, contributor or owner) for one environment in the Army''s account system, and their team''s approval chain must approve it. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry carmy-roles'
+  - '[inherited] Fulcrum 5 platform: Azure portal users start with read-only access; contributor or owner rights are switched on for at most eight hours with a written reason, and the owner role also needs another owner''s approval. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry carmy-pim'
+  - '[inherited] Fulcrum 5 platform: Anyone signing in to the Azure portal for our cloud accounts must use the Army sign-in page with a CAC or federal smart card and PIN. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry carmy-portal-cac'
+
+plat-boundary:
+  plain: Every tenant network is connected to the Army's cloud security stack and routes all outside traffic through it for boundary firewalling, web filtering and reverse proxy protection. The Army's cloud security stack blocks incoming military network traffic by default unless an approved firewall rule allows it.
+  from:
+  - carmy-vdss-routing
+  - carmy-vdss-deny-default
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Every tenant network is connected to the Army''s cloud security stack and routes all outside traffic through it for boundary firewalling, web filtering and reverse proxy protection. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry carmy-vdss-routing'
+  - '[inherited] Fulcrum 5 platform: The Army''s cloud security stack blocks incoming military network traffic by default unless an approved firewall rule allows it. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry carmy-vdss-deny-default'
+
+plat-threat-protection:
+  plain: The Army sets up Microsoft's cloud threat protection across all Army cloud subscriptions so tenants do not need to configure it themselves.
+  from:
+  - carmy-defender
+  evidence:
+  - '[inherited] Fulcrum 5 platform: The Army sets up Microsoft''s cloud threat protection across all Army cloud subscriptions so tenants do not need to configure it themselves. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry carmy-defender'
+
+plat-cssp-monitoring:
+  plain: The cyber defense team watches our network traffic for intrusions around the clock. The cyber defense team reviews traffic and automatic alerts within a day, and urgent alerts within an hour.
+  from:
+  - c5isr-ids-24x7
+  - c5isr-alert-review
+  evidence:
+  - '[inherited] Fulcrum 5 platform: The cyber defense team watches our network traffic for intrusions around the clock. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry c5isr-ids-24x7'
+  - '[inherited] Fulcrum 5 platform: The cyber defense team reviews traffic and automatic alerts within a day, and urgent alerts within an hour. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry c5isr-alert-review'
+
+plat-cssp-scanning:
+  plain: The cyber defense team scans our environment for weaknesses every month, sends us the results and trends, and once a year checks anything we have that faces the public internet.
+  from:
+  - c5isr-scanning
+  evidence:
+  - '[inherited] Fulcrum 5 platform: The cyber defense team scans our environment for weaknesses every month, sends us the results and trends, and once a year checks anything we have that faces the public internet. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry c5isr-scanning'
+
+plat-cssp-incidents:
+  plain: The cyber defense team decides whether an event is an incident and reports it to Cyber Command and law enforcement.
+  from:
+  - c5isr-incident-handling
+  evidence:
+  - '[inherited] Fulcrum 5 platform: The cyber defense team decides whether an event is an incident and reports it to Cyber Command and law enforcement. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry c5isr-incident-handling'
+
+plat-cssp-log-protection:
+  plain: The cyber defense team protects the logs it collects from us against being read, changed or deleted by anyone not allowed, and keeps incident reports for five years.
+  from:
+  - c5isr-log-protection
+  evidence:
+  - '[inherited] Fulcrum 5 platform: The cyber defense team protects the logs it collects from us against being read, changed or deleted by anyone not allowed, and keeps incident reports for five years. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry c5isr-log-protection'
+
+# === Batch answers: web services, XML and input handling ========================
+
+app-no-soap-saml:
+  plain: This Application signs users in through an OpenID Connect identity service and offers no SOAP, WS-Security or SAML features; its server only sends and receives JSON.
+  evidence:
+  - '[code] src/auth.ts:52 KeycloakProvider({ (the Keycloak sign-in provider, which uses the OpenID Connect standard, not SAML)'
+  - '[code] src/app/api/protected/sample-data/route.ts:15 return NextResponse.json(sampleData, { status: 200 }); (replies are JSON, not SOAP messages)'
+  - '[verify] grep -rniE "soap|saml|wssec" src package.json -> no matches'
+
+app-json-no-xml:
+  plain: This Application reads incoming data only as JSON and has no XML parser, so it cannot be attacked through XML.
+  evidence:
+  - '[code] src/app/api/protected/sample-data/route.ts:29 const body = (await request.json()) as PostParams;'
+  - '[code] src/app/api/protected/sample-data/[id]/route.ts:15 const body = (await request.json()) as PutParams;'
+  - '[verify] grep -rniE "xml2js|fast-xml|libxml|xmldom|DOMParser" src package.json -> no matches (This Application has no XML library)'
+
+app-interactive-only:
+  plain: This Application's server routes exist only to serve its own web pages; each one needs a signed-in user's session, and This Application offers no web service for other systems or devices to call.
+  evidence:
+  - '[code] src/routes.ts:3 export const protectedRoutePrefix = ''/api/protected'';'
+  - '[code] src/proxy.ts:125 if (req.nextUrl.pathname.startsWith(protectedRoutePrefix)) { (every request under the protected path is checked for a user session)'
+  - '[code] src/proxy.ts:141 if (!session?.user) { (no user session means a 401 Unauthorized reply, so there are no device or service accounts)'
+  - '[verify] ls src/app/api -> only auth (sign-in), healthcheck (a probe that returns only "ok") and protected (the app''s own pages call these)'
+
+app-input-validation:
+  plain: This Application checks every value a user sends (weight, date, notes and record numbers) on the server before using it, and answers bad input with a short generic error.
+  evidence:
+  - '[code] src/app/api/protected/sample-data/validation.ts:12 return typeof value === ''number'' && value > 0 && value < 1000;'
+  - '[code] src/app/api/protected/sample-data/validation.ts:17 return !isNaN(date.getTime());'
+  - '[code] src/app/api/protected/sample-data/route.ts:33 validateSampleData({ weight, date, notes }); (checked before anything is saved)'
+  - '[code] src/app/api/protected/sample-data/[id]/route.ts:20 validateId(id); (checked before anything is deleted)'
+  - '[code] src/app/api/error-handling.ts:30 return NextResponse.json({ error: ''Bad Request'' }, { status: 400 });'
+
+app-canonical-form:
+  plain: This Application turns every record number into a plain number and every date into a date value before checking it, so alternate spellings of the same value cannot slip past a check.
+  evidence:
+  - '[code] src/app/api/protected/sample-data/[id]/route.ts:14 const id = Number((await params).id); (the web address text becomes one plain number, then is checked)'
+  - '[code] src/app/api/protected/sample-data/route.ts:36 const adjustedDate = new Date(date); (the date text becomes one date value before it is saved)'
+
+app-no-raw-sql:
+  plain: This Application talks to the database only through Prisma's built-in queries, which pass user values separately from the SQL text, and has no hand-written SQL in its code.
+  evidence:
+  - '[code] src/app/api/protected/sample-data/route.ts:9 const sampleData = await db.sample.findMany({'
+  - '[code] src/app/api/protected/sample-data/route.ts:40 const sampleData = await db.sample.create({'
+  - '[code] src/app/api/protected/sample-data/[id]/route.ts:27 const sampleData = await db.sample.update({'
+  - '[verify] grep -rniE "queryRaw|executeRaw" src -> no matches (no hand-written SQL)'
+
+app-xss-controls:
+  plain: This Application only runs scripts that carry a one-time code made fresh for each page, refuses to run code from other websites, and displays user text through React, which makes it harmless text.
+  evidence:
+  - '[code] src/utils/middleware.ts:29 script-src ''strict-dynamic'' ''nonce-${nonce}'' (only scripts with this page''s one-time code run)'
+  - '[code] src/utils/middleware.ts:52 response.headers.set(''Content-Security-Policy'', contentSecurityPolicyHeaderValue); (the rule is sent on every page)'
+  - '[code] src/app/layout.tsx:5 export const dynamic = ''force-dynamic''; (pages are built fresh for each visit so each gets its own one-time code)'
+  - '[verify] grep -rn "dangerouslySetInnerHTML" src -> no matches (React turns all user text into harmless text)'
+
+app-csrf-controls:
+  plain: This Application's sign-in cookie is not sent with requests started from other websites, and its pages may submit forms only to This Application itself.
+  evidence:
+  - '[code] src/utils/middleware.ts:35 form-action ''self''; (forms can be sent only back to This Application)'
+  - '[verify] grep -n "sameSite" node_modules/@auth/core/lib/utils/cookie.js -> the session cookie is set with sameSite: "lax", so browsers leave it off cross-site POST, PUT and DELETE requests'
+
+app-no-commands:
+  plain: This Application never runs operating-system commands with user input; its only command is a fixed database update at startup, and the final image has no shell.
+  evidence:
+  - '[code] infra/cDSO/start.mjs:33 migration = spawn(process.execPath, [prismaCli, ''migrate'', ''deploy''], { stdio: ''inherit'' }); (fixed words, no user input)'
+  - '[code] infra/cDSO/Dockerfile:175 Starts from empty (no shell, no package manager) (the running image has no shell to inject commands into)'
+  - '[verify] grep -rnE "child_process|exec\(|spawn" src -> no matches'
+
+app-memory-safe:
+  plain: This Application is written in TypeScript and run by the Node.js runtime, which manages memory itself, and it caps the size of the free-text notes it accepts.
+  evidence:
+  - '[code] package.json:78 "typescript": "5.8.3",'
+  - '[code] infra/cDSO/Dockerfile:121 apk add --no-cache nodejs && \ (the image runs the packaged Node.js runtime)'
+  - '[code] src/app/api/protected/sample-data/validation.ts:21 return typeof value === ''string'' && value.length <= 500; (notes are limited to 500 characters)'
+
+app-browser-js-only:
+  plain: The only code This Application sends to a browser is standard JavaScript that runs inside the browser; it sends no plug-ins, applets, ActiveX controls or WebAssembly, and its page rules block plug-in content.
+  evidence:
+  - '[code] src/utils/middleware.ts:33 object-src ''none''; (browser plug-in content is blocked)'
+  - '[verify] grep -rniE "wasm|webassembly|activex|applet" src package.json -> no matches'
+
+proc-cdso-scans:
+  plain: The cDSO pipeline (the Army's shared build-and-scan service) scans every This Application build with a web attack scanner (ZAP), a code pattern scanner (Semgrep), a code quality scanner (SonarQube) and an image vulnerability scanner, and sends the results to the security reviewer.
+  evidence:
+  - '[code] infra/cdso.gitlab-ci.yml:5 pipeline_type: application-container'
+  - '[code] cdso_config.yml:24 semgrep:'
+  - '[code] cdso_config.yml:44 zap:'
+  - '[code] infra/cdso.gitlab-ci.yml:155 SQ_PROPERTIES: | (SonarQube settings)'
+  - '[code] infra/cdso.gitlab-ci.yml:148 DEBUG_SYFT_GRYPE: ''True'' (turns on extra output from the image vulnerability scanner)'
+  - '[code] cdso_config.yml:1 security_group: "xviii_ods" (scan results are filed for the unit''s security reviewer)'
+
+plat-subnets:
+  plain: The Army cloud team's main network security rules guard our app, database and private endpoint subnets and let in only traffic from inside our network; everything else is blocked. Army cloud application gateways use only a private front-end address behind the Army security stack and sit in a dedicated subnet with network rules that allow only web traffic and Azure gateway health checks.
+  from:
+  - carmy-nsg-main
+  - carmy-agw-architecture
+  evidence:
+  - '[inherited] Fulcrum 5 platform: The Army cloud team''s main network security rules guard our app, database and private endpoint subnets and let in only traffic from inside our network; everything else is blocked. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry carmy-nsg-main'
+  - '[inherited] Fulcrum 5 platform: Army cloud application gateways use only a private front-end address behind the Army security stack and sit in a dedicated subnet with network rules that allow only web traffic and Azure gateway health checks. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry carmy-agw-architecture'
+
+# === Batch answers: encryption, certificates and keys ===========================
+
+app-fips-enforced:
+  plain: This Application's production image runs Node in FIPS mode (the government's approved-cryptography mode), turns off weak hashes such as MD5, and refuses to start if FIPS mode is off.
+  evidence:
+  - '[code] infra/cDSO/Dockerfile:205 ENV NODE_OPTIONS="--enable-fips" (turn on FIPS mode for Node)'
+  - '[code] infra/cDSO/start.mjs:7 if (crypto.getFips() !== 1) {'
+  - '[code] infra/cDSO/Dockerfile:136 if echo test | openssl md5 > /dev/null 2>&1; then echo ''md5 must fail in FIPS mode'' >&2; exit 1; fi (the build fails if a weak hash still works)'
+
+app-fips-module-source:
+  plain: The FIPS module in the image is built from the exact OpenSSL release that carries the government validation, and the build stops if the downloaded source does not match its checksum.
+  evidence:
+  - '[code] infra/cDSO/Dockerfile:12 # validated FIPS provider; the module is only validated when built from that exact source.'
+  - '[code] infra/cDSO/Dockerfile:14 ARG OPENSSL_FIPS_SHA256=a0ce69b8b97ea6a35b96875235aa453b966ba3cba8af2de23657d8b6767d6539 (the expected checksum of the source)'
+  - '[code] infra/cDSO/Dockerfile:31 echo "${OPENSSL_FIPS_SHA256}  openssl.tar.gz" | sha256sum -c - (stop the build if the checksum differs)'
+
+app-session-random:
+  plain: This Application makes session IDs with Node's built-in random UUID function, which in production runs through Node's FIPS-mode cryptography.
+  evidence:
+  - '[code] src/auth.ts:11 import { randomUUID } from ''crypto'';'
+  - '[verify] docker run <production image> node -e "console.log(require(''crypto'').getFips(), require(''crypto'').randomUUID())" -> prints 1 and a random UUID'
+
+app-no-own-crypto:
+  plain: This Application's own code never encrypts, signs, hashes passwords or handles keys, certificates or key exchange itself; it relies on Node's built-in crypto library and on TLS from the platform.
+  evidence:
+  - '[verify] grep -rnE "createCipher|createSign|createVerify|createHash|createHmac|generateKeyPair|createPrivateKey|createDiffieHellman|createECDH|pkcs11|bcrypt|argon" src (excluding src/test) -> no matches'
+
+app-no-user-passwords:
+  plain: 'This Application has no passwords of its own: users sign in only through the outside sign-in service, and its database has no password field.'
+  evidence:
+  - '[code] src/auth.ts:51 providers: [ (the only way to sign in is the sign-in service listed here)'
+  - '[code] src/auth.ts:52 KeycloakProvider({ (standard OpenID Connect sign-in; in production this is the Army sign-in service)'
+  - '[verify] grep -in password prisma/schema.prisma -> no matches'
+
+app-identity-mapping:
+  plain: This Application ties each sign-in to one user record keyed by the sign-in service's account ID, so every action traces back to one person.
+  evidence:
+  - '[code] prisma/schema.prisma:72 @@id([provider, providerAccountId]) (one sign-in account per provider and account ID)'
+  - '[code] src/auth.ts:85 if (params.user?.id && params.user?.email) {'
+
+app-request-log:
+  plain: This Application writes a log line for every request (method, address, a one-way session reference and request headers with credentials redacted) and adds the signed-in user's ID for requests to protected pages; the platform sends these lines to the central log store.
+  evidence:
+  - '[code] src/proxy.ts:46 loggingProxy(req);'
+  - '[code] src/proxy.ts:83 const { method, url } = req;'
+  - '[code] src/proxy.ts:147 logger.info({ user: session.user.id });'
+
+app-audit-no-tool:
+  plain: 'This Application has no separate audit tool: it only prints log lines to the console, where the platform collects them. The record history in /manage is business data, not the audit log.'
+  evidence:
+  - '[code] src/logger.ts:41 rawMethod(JSON.stringify(logEntry)); (each log line is printed as one line of text)'
+  - '[verify] ls src/app/api/protected -> applications, delete-account, last-session, manage (applications, cohorts, people, problems, products), problems, sample-data; no log-viewing, report or maintenance route'
+
+app-no-maintenance-functions:
+  plain: 'This Application has no maintenance or diagnostic features. Its /manage pages are business features (triage, review, cohorts, portfolio, roles) behind the same sign-in and session rules as every other page.'
+  evidence:
+  - '[doc] sdd.md, Process: Users and Roles (Standard User plus six privileged roles granted in /manage/people)'
+  - '[verify] ls src/app/api/protected -> applications, delete-account, last-session, manage (applications, cohorts, people, problems, products), problems, sample-data; no log-viewing, report or maintenance route'
+
+app-no-devices:
+  plain: This Application has no devices or device accounts; its only identities are people who sign in.
+  evidence:
+  - '[code] prisma/schema.prisma:27 model User { (people are the only accounts)'
+  - '[verify] grep -in device prisma/schema.prisma -> no matches'
+
+app-no-signing:
+  plain: This Application does not sign any code, packages or files itself.
+  evidence:
+  - '[verify] grep -rniE "cosign|gpg|createSign|codesign|sigstore" src infra Dockerfile -> no matches'
+
+app-image-digest:
+  plain: The cDSO pipeline copies the exact scanned image to the Fulcrum registry by its SHA-256 fingerprint (digest) and stops if that fingerprint differs from the one the build recorded.
+  evidence:
+  - '[code] infra/cdso.gitlab-ci.yml:73 SOURCE_DIGEST=$(oras resolve "${primus_IMAGE_LOCATION}") (look up the fingerprint of the scanned image)'
+  - '[code] infra/cdso.gitlab-ci.yml:78 Registry digest ${SOURCE_DIGEST} does not match cDSO build digest $(cat digest.txt) (stop if the fingerprint changed)'
+  - '[code] infra/cdso.gitlab-ci.yml:85 oras cp "${SOURCE_REF}" "${TARGET},${ENV_TAG}" (copy by fingerprint, not by name tag)'
+
+app-npm-verified:
+  plain: The image build checks the fingerprint of the npm tool it downloads and installs app packages exactly as pinned in the lockfile.
+  evidence:
+  - '[code] infra/cDSO/Dockerfile:48 # Verify the npm tarball against the registry''s sha512 integrity before installing it.'
+  - '[code] infra/cDSO/Dockerfile:76 RUN npm ci (install exactly the versions and fingerprints in the lockfile)'
+
+app-ca-trust:
+  plain: This Application's image adds the DoD root certificate authority and the Army sign-in service's certificate chain to Node's trusted list.
+  evidence:
+  - '[code] infra/cDSO/Dockerfile:189 COPY infra/eamsa/cacerts/full-chain.pem ./full-chain.pem'
+  - '[code] infra/cDSO/Dockerfile:195 NODE_EXTRA_CA_CERTS=/app/full-chain.pem (trust these extra authorities)'
+
+app-no-embedded-secrets:
+  plain: This Application's code reads its secrets from settings at startup, and the only secret-looking values in the repository are throwaway test values for the local test sign-in server and pipeline test runs.
+  evidence:
+  - '[code] src/env/server.ts:10 AUTH_SECRET: z.string(), (the secret must be supplied as a setting)'
+  - '[code] src/env/server.ts:13 PROVIDER_CLIENT_SECRET: z.string(), (the sign-in service secret must be supplied as a setting)'
+  - '[code] .env.example:3 # This is for development only. Replace with real values for production and do not share sensitive information.'
+  - '[code] cdso_config.yml:34 trufflehog: (the cDSO pipeline scans for leaked secrets)'
+
+plat-eams-revocation:
+  plain: The Army sign-in service turns away smart-card certificates that are revoked, expired or invalid, and checks each one live with DISA's certificate status service. We treat the Army sign-in service as keeping its own local copy of certificate revocation data; the Army sign-in team has not yet confirmed this in writing.
+  from:
+  - eams-a-revocation
+  - eams-a-revocation-cache
+  evidence:
+  - '[inherited] Fulcrum 5 platform: The Army sign-in service turns away smart-card certificates that are revoked, expired or invalid, and checks each one live with DISA''s certificate status service. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry eams-a-revocation'
+  - '[inherited] Fulcrum 5 platform: We treat the Army sign-in service as keeping its own local copy of certificate revocation data; the Army sign-in team has not yet confirmed this in writing. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry eams-a-revocation-cache'
+
+plat-eams-auth-options:
+  plain: The Army sign-in service accepts a CAC, the MobileConnect phone app, a passkey security key, or an outside-agency or federal ID card.
+  from:
+  - eams-a-auth-options
+  evidence:
+  - '[inherited] Fulcrum 5 platform: The Army sign-in service accepts a CAC, the MobileConnect phone app, a passkey security key, or an outside-agency or federal ID card. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry eams-a-auth-options'
+
+plat-gateway-front:
+  plain: Traffic arrives at our gateway unencrypted (plain web, port 80). The gateway encrypts traffic on its way to our websites.
+  from:
+  - gw-listener-http
+  - gw-backend-https
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Traffic arrives at our gateway unencrypted (plain web, port 80). Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry gw-listener-http'
+  - '[inherited] Fulcrum 5 platform: The gateway encrypts traffic on its way to our websites. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry gw-backend-https'
+
+plat-node-tls-off:
+  plain: Our websites are set to skip checking the certificates of the servers they connect to.
+  from:
+  - node-tls-off
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Our websites are set to skip checking the certificates of the servers they connect to. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry node-tls-off'
+
+plat-web-cert:
+  plain: In prod each website uses a certificate stored in Microsoft's hosting service, which Terraform only looks up and attaches, and the private key is never handed to our app's code; test sites use the hosting environment's built-in certificate.
+  from:
+  - web-cert
+  evidence:
+  - '[inherited] Fulcrum 5 platform: In prod each website uses a certificate stored in Microsoft''s hosting service, which Terraform only looks up and attaches, and the private key is never handed to our app''s code; test sites use the hosting environment''s built-in certificate. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry web-cert'
+
+# === Batch answers: audit records and logging (part 1) ==========================
+
+app-logout-clears-cookie:
+  plain: When a user signs out, This Application calls the sign-in library's sign-out, which ends the session on the server and deletes the browser's session cookie. The cookie holds only a random session identifier, and This Application keeps nothing else in the browser.
+  evidence:
+  - '[code] src/utils/auth.ts:9 nextAuthReactSignOut({ callbackUrl: url });'
+  - '[code] src/auth.ts:62 strategy: ''database'' (session details stay on the server, so the cookie holds no user name or password)'
+  - '[verify] grep -rn "localStorage\|sessionStorage\|document.cookie" src, ignoring src/test -> no matches (This Application stores nothing of its own in the browser)'
+  - '[verify] Sign in, sign out, then open the browser developer tools, Application tab, Cookies -> no session cookie is left for the site'
+
+app-logoff-button:
+  plain: This Application puts a Logout button in the signed-in menus, on desktop and on mobile, and it ends the user's session.
+  evidence:
+  - '[code] src/components/profile/LogoutButton.tsx:10 onClick={() => signOut({ callbackUrl: ''/?message=logged-out'' })}'
+  - '[code] src/components/profile/ProfileMenu.tsx:36 <LogoutButton /> (desktop profile menu)'
+  - '[code] src/components/menu/MenuMobile.tsx:64 <LogoutButton /> (mobile menu)'
+
+app-logout-message:
+  plain: After sign-out, This Application returns the user to the opening page with a "Logged Out" window that says the session has been terminated.
+  evidence:
+  - '[code] src/components/common/LogoutMessage.tsx:25 Your session has been terminated and you have succesfully logged out of Primus!'
+  - '[code] src/components/splash/Splash.tsx:12 const isLogoutMessage = message === ''logged-out'';'
+  - '[code] src/components/splash/Splash.tsx:28 <LogoutMessage isLogoutMessage={isLogoutMessage} />'
+
+app-roles:
+  plain: This Application has a standard user and six privileged roles that admins grant in /manage/people. Roles live in the app database, never come from the identity provider, are checked on the server for every admin page and API, lapse after 35 days without a sign-in, and every change or refused attempt is audit-logged.
+  evidence:
+  - '[doc] sdd.md, Process: Users and Roles (Standard User plus six privileged roles granted in /manage/people)'
+  - '[code] src/access/permissions.ts:27 admin: permissions, (each role maps to a fixed list of permissions)'
+  - '[code] src/access/server.ts:63 if (permission && !can(viewer.roles, permission)) { (every /manage API checks the permission on the server)'
+  - '[code] src/access/server.ts:36 logger.audit(`Access denied (${where}): ${who} lacks ${what}`, ''failure'');'
+  - '[code] src/access/accounts.ts:73 `Role ${name} removed from user id ${userId}: no sign-in since'
+
+app-nonroot:
+  plain: The container runs the app as a regular user, not root, so the app has no administrator rights inside its container.
+  evidence:
+  - '[code] Dockerfile:186 USER 1001'
+
+app-protected-access-logged:
+  plain: This Application checks every request to its protected area and records a warning when the check fails.
+  evidence:
+  - '[code] src/proxy.ts:135 logger.warn(''Session check failed'');'
+  - '[code] src/proxy.ts:142 logger.warn(''No valid session found'');'
+
+app-log-user-id:
+  plain: This Application records the signed-in user's ID with their activity, on each request to the protected area and when it checks their open sessions.
+  evidence:
+  - '[code] src/auth.ts:169 logger.audit(`User id ${user.id} has ${activeSessions.length} concurrent active sessions`);'
+
+app-timestamp:
+  plain: This Application puts the date and time, in Coordinated Universal Time (UTC) to the millisecond, in every log line.
+  evidence:
+  - '[code] src/logger.ts:36 timestamp: new Date().toISOString()'
+
+app-log-headers:
+  plain: This Application records the method (GET or POST), the address and every header of each request, including User-Agent and Referer. It skips only the health check that Azure calls every few seconds.
+  evidence:
+  - '[code] src/proxy.ts:45 if (req.nextUrl.pathname !== routes.healthcheck) {'
+  - '[code] src/proxy.ts:93 req.headers.forEach((value, key) => {'
+  - '[code] src/proxy.ts:97 logger.info({'
+
+app-log-ip:
+  plain: This Application records the sender's network address on each request, read from the standard forwarding headers.
+  evidence:
+  - '[code] src/proxy.ts:86 const ip = (req.headers.get(''x-forwarded-for'') ?? req.headers.get(''x-real-ip'') ?? '''')'
+  - '[code] src/proxy.ts:101 ip, (the address goes into the log line)'
+
+app-account-records:
+  plain: This Application has no screen to add, change, disable, enable or remove other people's accounts. The sign-in library creates the user record the first time someone signs in, and the inactive flag is changed only directly in the database.
+  evidence:
+  - '[code] src/auth.ts:7 import { PrismaAdapter } from ''@auth/prisma-adapter'';'
+  - '[code] src/auth.ts:114 adapter: prismaAdapter,'
+  - '[code] prisma/schema.prisma:46 isActive  Boolean  @default(true) @map("is_active")'
+  - '[verify] grep -rn "db\.user" src, ignoring src/test -> only the delete in the delete-account route'
+
+app-account-removal:
+  plain: When a user deletes their own account, This Application removes it and records the user ID, and it records a failure if the removal does not work.
+  evidence:
+  - '[code] src/app/api/protected/delete-account/route.ts:14 await db.user.delete({'
+  - '[code] src/app/api/protected/delete-account/route.ts:20 logger.audit(`User deleted: ${session.user.id}`);'
+  - '[code] src/app/api/protected/delete-account/route.ts:23 logger.audit(`Error deleting user: ${session.user.id}`, ''failure'');'
+
+app-banner:
+  plain: This Application shows the Standard Mandatory DoD Notice and Consent Banner, with the approved wording, in a window over the opening page before the user can sign in.
+  evidence:
+  - '[code] src/components/common/DodConsentBanner.tsx:26 STANDARD MANDATORY DOD NOTICE AND CONSENT'
+  - '[code] src/components/common/DodConsentBanner.tsx:29 YOU ARE ACCESSING A U.S. GOVERNMENT (USG) INFORMATION SYSTEM (IS) THAT IS PROVIDED FOR USG-AUTHORIZED USE ONLY.'
+  - '[code] src/components/splash/Splash.tsx:27 <DodConsentBanner isLogoutMessage={isLogoutMessage} />'
+
+app-banner-hold:
+  plain: The banner stays on screen, with the rest of the page dimmed and unclickable, until the user clicks "I Consent".
+  evidence:
+  - '[code] src/components/common/DodConsentBanner.tsx:58 onClick={() => setShowBanner(false)}'
+  - '[code] src/components/common/DodConsentBanner.tsx:60 I Consent'
+  - '[code] src/components/common/DodConsentBanner.tsx:64 <Backdrop show={showBanner} zIndex=''z-40'' />'
+  - '[code] src/components/common/Backdrop.tsx:16 return `${opacity} pointer-events-auto`;'
+
+app-session-updated:
+  plain: This Application also records an audit line when the sign-in library reports that a session was updated.
+  evidence:
+  - '[code] src/auth.ts:98 // @stig V-222443 | The application must provide audit record generation capability for the renewal of session IDs.'
+  - '[code] src/auth.ts:99 logger.audit(`Session ${sessionRef(session.sessionToken)} for user id ${session.userId} updated`);'
+
+app-log-no-secrets:
+  plain: This Application keeps session identifiers and credentials out of its logs. Log lines carry a one-way reference to the session, and the cookie and authorization headers are replaced with [redacted].
+  evidence:
+  - '[code] src/utils/session-ref.ts:17 return `sess_${createHash(''sha256'').update(token).digest(''hex'').slice(0, 16)}`;'
+  - '[code] src/proxy.ts:11 const REDACTED_HEADERS = new Set([''cookie'', ''authorization'', ''proxy-authorization'', ''x-ms-token-aad-access-token'', ''x-ms-token-aad-id-token'']);'
+  - '[code] src/proxy.ts:94 headers[key] = REDACTED_HEADERS.has(key.toLowerCase()) ? ''[redacted]'' : value;'
+  - '[verify] Sign in, browse, then search the app log output for the session cookie value -> no matches'
+
+app-no-timeout-record:
+  plain: This Application records no audit line when a session times out. The end time is only stored in the database, and the browser drops the cookie when it expires, so the only "session ending" line comes from sign-out or from an expired cookie that still arrives.
+  evidence:
+  - '[code] src/auth.ts:25 prismaAdapter.deleteSession = async (sessionToken: string) => {'
+  - '[verify] Sign in, leave the app idle for 10 minutes, then search the app log for that session -> no timeout line appears until the user signs out'
+
+# === Batch answers: audit records and logging (part 2) ==========================
+
+app-no-data-categories:
+  plain: This Application has no protected categories or classification levels of data; its only tables hold sample weight entries and user, account and session records, and the classification marking is one setting for the whole app.
+  evidence:
+  - '[code] prisma/schema.prisma:16 model Sample {'
+  - '[code] prisma/schema.prisma:27 model User {'
+  - '[code] src/utils/utils-helpers.ts:40 return env.CLASSIFICATION;'
+
+app-no-privilege-levels:
+  plain: This Application has no security or classification levels. Its roles grant permissions to features, and the whole app carries one classification marking.
+  evidence:
+  - '[code] src/access/permissions.ts:27 admin: permissions, (each role maps to a fixed list of permissions)'
+  - '[code] src/utils/utils-helpers.ts:40 return env.CLASSIFICATION;'
+
+app-no-direct-access:
+  plain: This Application has no feature that runs operating-system commands or browses files, and its running container has no shell, so nobody can reach the system through the app.
+  evidence:
+  - '[code] Dockerfile:160 #   No shell, no curl, no package manager, same as production. To check the app from outside, use'
+  - '[code] Dockerfile:163 FROM scratch AS runtime'
+
+app-log-timestamp:
+  plain: This Application stamps every log line with the date and time in Coordinated Universal Time (UTC), to the millisecond.
+  evidence:
+  - '[code] src/logger.ts:36 timestamp: new Date().toISOString(),'
+
+app-log-outcome:
+  plain: This Application puts an outcome of success or failure on every log line; warnings and errors count as failures unless a record says otherwise.
+  evidence:
+  - '[code] src/logger.ts:26 const inferredOutcome = methodName == ''error'' || methodName == ''warn'' ? ''failure'' : ''success'';'
+  - '[code] src/logger.ts:38 outcome,'
+
+app-log-stdout:
+  plain: This Application writes every audit record as one line of text to its console output, which the hosting service collects.
+  evidence:
+  - '[code] src/logger.ts:41 rawMethod(JSON.stringify(logEntry));'
+  - '[code] src/logger.ts:60 log.info({ audit: message }, outcome);'
+
+app-log-on-by-default:
+  plain: This Application sets up its audit logging as soon as its code loads, before any request, and keeps it on at the normal detail level unless someone changes the log setting.
+  evidence:
+  - '[code] src/logger.ts:44 log.rebuild();'
+  - '[code] src/logger.ts:53 log.setLevel(''info'');'
+  - '[code] src/env/server.ts:21 LOG_LEVEL: z.enum([''trace'', ''debug'', ''info'', ''warn'', ''error'']).optional()'
+
+app-startup-message:
+  plain: This Application prints a start-up message to its console output every time it starts.
+  evidence:
+  - '[code] infra/cDSO/start.mjs:11 console.log(`FIPS mode: ${crypto.getFips()}, OpenSSL ${process.versions.openssl}`);'
+
+app-inactive-audit:
+  plain: When This Application refuses sign-in for an inactive account, it records the refusal as a failure.
+  evidence:
+  - '[code] src/auth.ts:126 logger.audit(`Unable to log in: User id ${user.id} is not active`, ''failure'');'
+
+plat-log-no-cap:
+  plain: The central log store has no daily size limit, so it does not fill up and stop taking logs.
+  from:
+  - carmy-law-no-cap
+  evidence:
+  - '[inherited] Fulcrum 5 platform: The central log store has no daily size limit, so it does not fill up and stop taking logs. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry carmy-law-no-cap'
+
+plat-web-log-types:
+  plain: A website's full log feed holds a record of every web request, the app's own output, the hosting platform's events and every sign-in to the publishing tools.
+  from:
+  - ms-web-log-types
+  evidence:
+  - '[inherited] Fulcrum 5 platform: A website''s full log feed holds a record of every web request, the app''s own output, the hosting platform''s events and every sign-in to the publishing tools. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry ms-web-log-types'
+
+plat-web-log-fields:
+  plain: Each web request record shows the time, the visitor's address, the request, the website and server that handled it, the answer and whether it worked, and the signed-in user name when the hosting service knows it.
+  from:
+  - ms-web-http-log-fields
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Each web request record shows the time, the visitor''s address, the request, the website and server that handled it, the answer and whether it worked, and the signed-in user name when the hosting service knows it. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry ms-web-http-log-fields'
+
+plat-diag-delete-alert:
+  plain: We get an alert if anyone deletes a setting that sends logs to our central log store.
+  from:
+  - alert-diag-delete
+  evidence:
+  - '[inherited] Fulcrum 5 platform: We get an alert if anyone deletes a setting that sends logs to our central log store. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry alert-diag-delete'
+
+plat-db-storage-alert:
+  plain: Each database server has an alert that goes off when its storage is more than 75 percent full.
+  from:
+  - pg-alert-storage
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Each database server has an alert that goes off when its storage is more than 75 percent full. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry pg-alert-storage'
+
+plat-cssp-reads-logs:
+  plain: The cyber defense team watches our environment through the log store our Azure services send their logs to.
+  from:
+  - c5isr-law
+  evidence:
+  - '[inherited] Fulcrum 5 platform: The cyber defense team watches our environment through the log store our Azure services send their logs to. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry c5isr-law'
+
+plat-activity-log:
+  plain: Microsoft records every change made to our resources, with who made it and when.
+  from:
+  - ms-activity-log
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Microsoft records every change made to our resources, with who made it and when. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry ms-activity-log'
+
+ms-pg-wal:
+  plain: Microsoft's database service keeps a continuous record of every database change (transaction logs) and can restore the database to any point in time within its backup period.
+  evidence:
+  - '[inherited] Microsoft: the database service backs up transaction logs whenever a write-ahead log (WAL) file is ready to be archived, and uses them with its snapshot backups to restore a server to any point in time within the backup retention period. Source: Backup and Restore in Azure Database for PostgreSQL Flexible Server, Backup overview https://learn.microsoft.com/en-us/azure/postgresql/backup-restore/concepts-backup-restore'
+
+ms-log-analytics-query:
+  plain: Microsoft's central log search tool (Log Analytics) lets staff search the logs, filter them by time and by any column, sort and group results, chart them, and export them as reports.
+  evidence:
+  - '[inherited] Microsoft: Log Analytics runs queries over a chosen time range, lets you filter, sort and group results by any column, show them as charts, pin them to workbooks and dashboards, and export them to Excel, CSV or Power BI. Source: Overview of Log Analytics in Azure Monitor, Results view and More tools https://learn.microsoft.com/en-us/azure/azure-monitor/logs/log-analytics-overview'
+
+# === Batch answers: audit records and logging (part 3) ==========================
+
+app-audit-timestamp:
+  plain: This Application stamps every log line, audit lines included, with the time from the server's own clock, written in universal time (UTC) down to the millisecond.
+  evidence:
+  - '[code] src/logger.ts:36 timestamp: new Date().toISOString(), (server clock, UTC, with milliseconds)'
+  - '[code] src/logger.ts:60 log.info({ audit: message }, outcome); (audit lines go through the same stamping)'
+
+app-log-to-console:
+  plain: This Application writes each log line, audit lines included, as one line of structured text to its console output and keeps no audit files or audit database tables of its own.
+  evidence:
+  - '[code] src/logger.ts:41 rawMethod(JSON.stringify(logEntry)); (each log line leaves the app as one line of text on its console output)'
+
+app-error-logging:
+  plain: When a request fails, This Application logs what failed with the error details, and tells the user only that the request could not be processed.
+  evidence:
+  - '[code] src/app/api/error-handling.ts:28 logger.error(`Error processing ${context} request:`, error); (the cause goes to the log)'
+  - '[code] src/app/api/error-handling.ts:32 return NextResponse.json({ error: ''Error processing request'' }, { status: 500 }); (the user sees only a short message)'
+
+app-no-audit-tool:
+  plain: This Application has no screen, web address or tool for viewing, changing, deleting, reporting on or backing up audit records; it only writes them to its log.
+  evidence:
+  - '[verify] ls src/app/api/protected -> only delete-account, last-session and sample-data, and none of them reads, changes, deletes or reports on audit records'
+
+proc-no-privileged-users:
+  plain: This Application has no administrator or other privileged roles; every signed-in user has the same access.
+  evidence:
+  - '[doc] sdd.md, Role-Based Access Control (RBAC): This Application has no roles and no privileged users or behaviors that need roles'
+
+app-oidc-only-signin:
+  plain: This Application has no sign-in form or password of its own; it sends users to the outside sign-in service and accepts them only when that service says they are signed in.
+  evidence:
+  - '[code] src/auth.ts:52 KeycloakProvider({ (the only way to sign in: the outside sign-in service)'
+  - '[verify] grep -rniE "type=.password" src -> no matches outside tests (This Application has no password field)'
+
+app-container-nonroot:
+  plain: The production image starts from an empty base with only what the app needs and runs the app as a non-root user.
+  evidence:
+  - '[code] infra/cDSO/Dockerfile:178 FROM scratch AS runtime (the final image starts empty and adds only the app and its runtime)'
+  - '[code] infra/cDSO/Dockerfile:207 USER 1001 (the app runs as a non-root user)'
+
+plat-isolated-hosting:
+  plain: Our websites run in a private hosting environment that only we use.
+  from:
+  - ms-ase-isolated
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Our websites run in a private hosting environment that only we use. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry ms-ase-isolated'
+
+plat-activity-log-5:
+  plain: Microsoft's activity log switches on by itself and records the start and the success or failure of every create, update, delete or action, with who did it and when; entries cannot be edited or deleted, but it normally does not record someone just viewing a setting.
+  from:
+  - ms-activity-log-records
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Microsoft''s activity log switches on by itself and records the start and the success or failure of every create, update, delete or action, with who did it and when; entries cannot be edited or deleted, but it normally does not record someone just viewing a setting. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry ms-activity-log-records'
+
+# === Batch answers: sessions, data protection, errors and hardening =============
+
+app-max-sessions-setting:
+  plain: The session limit is one environment setting (a whole number, 1 or more); if it is left unset, no limit applies.
+  evidence:
+  - '[code] src/env/server.ts:20 MAX_CONCURRENT_SESSIONS_ALLOWED: z.coerce.number().min(1).optional(),'
+  - '[code] .env.example:28 # MAX_CONCURRENT_SESSIONS_ALLOWED=3'
+
+app-last-login:
+  plain: This Application shows each signed-in user the date and time of their previous sign-in on the dashboard, or says it is their first login.
+  evidence:
+  - '[code] src/app/api/protected/last-session/route.ts:24 skip: 1 // Ignore the current session'
+  - '[code] src/components/common/LastLogin.tsx:23 Last Login: {lastLogin.toLocaleDateString()} {lastLogin.toLocaleTimeString()}'
+  - '[code] src/components/dashboard/WeightLogDashboard.tsx:20 <LastLoginDisplay />'
+
+app-delete-account:
+  plain: When a user deletes their account, This Application deletes the user, the database removes their sessions with it, and This Application signs them out and records the deletion.
+  evidence:
+  - '[code] prisma/schema.prisma:70 user         User     @relation(fields: [userId], references: [id], onDelete: Cascade) (deleting a user deletes their sessions)'
+  - '[code] src/components/profile/delete-account/DeleteAccount.tsx:30 onSuccess: signOut,'
+
+app-no-passwords:
+  plain: This Application keeps no passwords of its own; users sign in through an outside identity service.
+  evidence:
+  - '[code] src/auth.ts:52 KeycloakProvider({'
+  - '[verify] grep -in password prisma/schema.prisma -> no matches (the database has no password column)'
+
+app-no-maintenance:
+  plain: This Application has no remote maintenance or diagnostic features; its only routes are sign-in, a health probe, the user's own sample data, last sign-in and account deletion, and it has no administrator role.
+  evidence:
+  - '[code] src/routes.ts:6 healthcheck: ''/api/healthcheck'','
+  - '[code] src/routes.ts:10 lastSession: ''/api/protected/last-session'''
+  - '[verify] ls src/app/api src/app/api/protected -> only auth, healthcheck and protected (delete-account, last-session, sample-data)'
+  - '[doc] sdd.md, Role-Based Access Control (This Application has no privileged users or behaviors)'
+
+app-no-session-connections:
+  plain: This Application keeps no connection open for a session; each page or data call is its own web request, the session is a database record, and the database connection is shared by all users.
+  evidence:
+  - '[code] src/db.ts:3 export const db = new PrismaClient();'
+  - '[verify] grep -rniE "websocket|EventSource|socket.io" src package.json -> no matches (no long-lived connections)'
+
+app-cookie-defaults:
+  plain: This Application uses the sign-in library's standard session cookie, which page scripts cannot read (HTTP-only) and which browsers send only over HTTPS (secure flag) on an HTTPS site; This Application does not change these settings.
+  evidence:
+  - '[verify] grep -n "cookies\|useSecureCookies" src/auth.ts -> no matches (library defaults are kept)'
+  - '[verify] grep -n "httpOnly\|secure: useSecureCookies" node_modules/@auth/core/lib/utils/cookie.js -> the session-token cookie has httpOnly: true and secure: useSecureCookies'
+  - '[doc] Auth.js: secure cookies are on by default for sites served over HTTPS. Source: Auth.js core reference, AuthConfig useSecureCookies https://authjs.dev/reference/core'
+  - '[verify] In the browser, Developer Tools, Application, Cookies -> the authjs.session-token cookie shows HttpOnly and Secure ticked'
+
+app-session-validation:
+  plain: This Application keeps sessions in its database and checks the session on every request for protected data; a missing or expired session gets a 401 Unauthorized reply.
+  evidence:
+  - '[code] src/auth.ts:62 strategy: ''database'','
+  - '[code] src/proxy.ts:141 if (!session?.user) {'
+  - '[code] src/proxy.ts:136 return new NextResponse(''Unauthorized'', { status: 401 });'
+
+app-cookie-only-sessions:
+  plain: This Application carries the session ID only in a cookie, never in a web address.
+  evidence:
+  - '[code] src/proxy.ts:130 cookie: req.headers.get(''cookie'') ?? '''''
+  - '[verify] grep -rn "sessionToken" src --include="*.tsx" -> no matches (no page or link code puts the session ID in a web address)'
+
+app-logout-cookie:
+  plain: When a user signs out, This Application calls the sign-in library's sign-out, which clears the session cookie and ends the session on the server. A cookie that is left in a closed browser stops working after the 10 minute inactivity limit.
+  evidence:
+  - '[verify] Sign out in the browser, then Developer Tools, Application, Cookies -> the authjs.session-token cookie is gone'
+
+# === Batch answers: accounts, authentication and authorization (part 1) =========
+
+app-classification-header:
+  plain: When a classification level is configured, This Application adds a security marking header to every response it sends.
+  evidence:
+  - '[code] src/proxy.ts:75 res.headers.set(''Security-Classification'' (marking added to the response)'
+  - '[code] src/proxy.ts:58 const classificationResponse = classificationProxy(contentSecurityResponse);'
+  - '[code] src/env/server.ts:19 CLASSIFICATION: z.enum([''Unclassified'', ''Classified'', ''CUI'', ''Confidential'', ''Secret'', ''Top Secret'']).optional()'
+
+app-protected-routes:
+  plain: This Application refuses every data request that does not come with a valid signed-in session.
+  evidence:
+  - '[code] src/proxy.ts:125 if (req.nextUrl.pathname.startsWith(protectedRoutePrefix)) {'
+  - '[code] src/app/api/protected/delete-account/route.ts:9 if (!session?.user) {'
+
+app-individual-accounts:
+  plain: Every account belongs to one person who signed in with their own credentials; roles are granted to individuals, never to shared or group accounts.
+  evidence:
+  - '[doc] sdd.md, Process: Users and Roles (Standard User plus six privileged roles granted in /manage/people)'
+  - '[code] prisma/schema.prisma:107 model UserRole { (a role is granted to one user)'
+
+app-limited-features:
+  plain: This Application gives a signed-in user only three actions, which are viewing and adding sample data, seeing their last sign-in time, and deleting their own account. It has no screen for installing add-ons, sharing data with other users or changing settings.
+  evidence:
+  - '[code] src/routes.ts:8 sampleData: ''/api/protected/sample-data'','
+  - '[code] src/routes.ts:9 deleteAccount: ''/api/protected/delete-account'','
+
+app-env-settings:
+  plain: This Application takes its settings from environment variables set when it is deployed; no screen in the app changes them.
+  evidence:
+  - '[code] src/env/server.ts:4 export const env = createEnv({'
+  - '[code] documentation/environment-variables.md:9 Environment variables are a common means of configuring application behavior at runtime.'
+
+app-no-passwords-7:
+  plain: This Application has no passwords of its own, because the only sign-in method it offers is an outside identity service and its user record has no password field.
+  evidence:
+  - '[code] src/auth.ts:51 providers: ['
+  - '[code] prisma/schema.prisma:30 email         String    @unique'
+
+app-outside-connections:
+  plain: This Application is set up to talk to only two outside services, its sign-in service and its database.
+  evidence:
+  - '[code] src/env/server.ts:14 PROVIDER_ISSUER: z.string(),'
+  - '[code] src/env/server.ts:16 DATABASE_URL: z.url(),'
+
+app-container-user:
+  plain: The container of This Application runs as a regular user without administrator rights, in an image that has no shell and no package manager.
+  evidence:
+  - '[code] infra/cDSO/Dockerfile:207 USER 1001'
+  - '[code] infra/cDSO/Dockerfile:156 appuser:x:1001:1001:appuser:/app:/sbin/nologin'
+  - '[code] infra/cDSO/Dockerfile:175 #   The final image. Starts from empty (no shell, no package manager) and adds the'
+
+app-image-files:
+  plain: This Application runs from a container image that is replaced on every release; the only folder handed to the app's user is the app's own folder.
+  evidence:
+  - '[code] infra/cDSO/Dockerfile:184 # Only the standalone application is writable by UID 1001, including its Next.js cache.'
+  - '[code] infra/cDSO/Dockerfile:185 COPY --from=builder --chown=1001:0 /app/.next/standalone ./'
+
+# === Batch answers: accounts, authentication and authorization (part 2) =========
+
+app-no-passwords-8:
+  plain: This Application keeps no passwords. Users sign in only through the outside identity service, and the user table has no password field.
+  evidence:
+  - '[code] src/auth.ts:52 KeycloakProvider({ (the only sign-in method configured)'
+  - '[code] prisma/schema.prisma:27 model User { (name, email, active flag and dates, with no password field)'
+  - '[verify] grep -n -i password prisma/schema.prisma src/auth.ts -> no matches'
+
+app-unique-users:
+  plain: This Application gives each person one account tied to their own email address, and returns protected data only to a signed-in session.
+  evidence:
+  - '[code] prisma/schema.prisma:30 email         String    @unique (no two accounts share an email address)'
+
+app-army-signin:
+  plain: This Application is set up to sign users in through the Army sign-in service (EAMS-A). It has no separate sign-in path for other agencies.
+  evidence:
+  - '[code] sdd.md:354 - Utilizes the Enterprise Access Management System - Army (EAMS-A) for authentication.'
+  - '[code] src/env/server.ts:11 PROVIDER_NAME: z.enum([''Keycloak'', ''EAMS-A'']),'
+
+app-no-admin-interface:
+  plain: This Application has no database or storage management interface. Its /manage pages are part of the app, behind the same sign-in and server-side permission checks, and its only external port serves the user interface.
+  evidence:
+  - '[doc] sdd.md, Process: Users and Roles (Standard User plus six privileged roles granted in /manage/people)'
+  - '[code] src/access/server.ts:63 if (permission && !can(viewer.roles, permission)) {'
+
+app-security-code-separate:
+  plain: This Application keeps its sign-in, session, logging and error-handling code in their own files, apart from the sample weight-log feature.
+  evidence:
+  - '[code] src/auth.ts:121 export const { handlers, auth, signIn, signOut } = NextAuth(config);'
+  - '[code] src/proxy.ts:124 export async function authProxy(req: NextRequest): Promise<NextResponse | undefined> {'
+  - '[code] src/logger.ts:56 const extendedLog = {'
+  - '[code] src/app/api/error-handling.ts:27 export function handleError(error: Error, context: string) {'
+
+app-user-data-in-db:
+  plain: This Application keeps user data in the database, not in files next to the app code, and reads its settings from environment variables.
+  evidence:
+  - '[code] prisma/schema.prisma:16 model Sample { (the sample weight entries are a database table)'
+  - '[code] src/env/server.ts:16 DATABASE_URL: z.url(), (the database address is an environment setting)'
+  - '[code] sdd.md:310 The application is configured by way of environment variables.'
+
+app-startup-checks:
+  plain: Each time This Application starts, it checks that government-approved encryption (FIPS mode) is on and that the database upgrade worked. If either fails, it logs an error and exits instead of starting.
+  evidence:
+  - '[code] infra/cDSO/start.mjs:8 console.error(''FIPS mode is required'');'
+  - '[code] infra/cDSO/start.mjs:42 process.exit(status);'
+
+app-fail-closed-requests:
+  plain: If This Application cannot check a session or the session limit, it denies the request or the sign-in instead of letting it through.
+  evidence:
+  - '[code] src/proxy.ts:136 return new NextResponse(''Unauthorized'', { status: 401 });'
+  - '[code] src/auth.ts:177 return Promise.resolve(false);'
+  - '[code] src/test/src/auth.test.ts:81 it(''should return false on database error'', async () => {'
+
+app-generic-errors:
+  plain: This Application logs the full error on the server and sends users only a short generic message. It also removes the header that names the web framework.
+  evidence:
+  - '[code] src/app/api/error-handling.ts:28 logger.error(`Error processing ${context} request:`, error);'
+  - '[code] src/app/api/error-handling.ts:32 return NextResponse.json({ error: ''Error processing request'' }, { status: 500 });'
+  - '[code] src/app/auth/error/page.tsx:18 return ''An unexpected error occurred.'';'
+  - '[code] next.config.mjs:19 poweredByHeader: false, (removes the header that names the web framework)'
+
+app-security-tests:
+  plain: This Application has automated tests for its sign-in checks (inactive accounts, session limit, rejected sessions), and the pipeline runs them before the security scans.
+  evidence:
+  - '[code] src/test/src/auth.test.ts:27 describe(''inactiveUserCheck'', () => {'
+  - '[code] src/test/src/auth.test.ts:37 describe(''maxSessionsCheck'', () => {'
+  - '[code] src/test/src/middleware.test.ts:66 it(''should return 401 for invalid session'', async () => {'
+  - '[code] infra/cdso.gitlab-ci.yml:12 needs: [''unit-tests''] (the SonarQube code scan waits for the unit tests)'
+
+app-no-builtin-accounts:
+  plain: This Application creates no accounts of its own. A user record appears only when a person signs in, and the seed adds only sample weight entries. The local-development sample sign-in service is not in the deployed image.
+  evidence:
+  - '[code] prisma/seed.ts:9 if ((await prisma.sample.count()) > 0) {'
+  - '[code] prisma/seed.ts:37 await prisma.sample.create({'
+  - '[code] docker-compose.yml:11 command: start-dev --import-realm (development-mode sample sign-in service for local use)'
+  - '[code] infra/cDSO/Dockerfile:185 COPY --from=builder --chown=1001:0 /app/.next/standalone ./ (the deployed image copies only the built app, not the sample sign-in service files)'
+
+# === Batch answers: process, documentation and testing ==========================
+
+app-classification-banner:
+  plain: This Application shows the system's classification level in a banner across the top of every page and adds the same level to a header on every response.
+  evidence:
+  - '[code] src/app/layout.tsx:30 <ClassificationMarking /> (the banner sits in the page frame, so every page shows it)'
+  - '[code] src/components/common/ClassificationMarking.tsx:47 {classificationMarking.toUpperCase()} (the banner text)'
+  - '[code] src/env/server.ts:19 CLASSIFICATION: z.enum([''Unclassified'', ''Classified'', ''CUI'', ''Confidential'', ''Secret'', ''Top Secret'']).optional(), (the team sets the level in configuration)'
+  - '[code] src/proxy.ts:75 res.headers.set(''Security-Classification'', `DYNAMIC CONTENT -- HIGHEST POSSIBLE CLASSIFICATION IS: ${classification}`);'
+
+app-classification-bottom:
+  plain: This Application can also show the classification banner at the bottom of the screen when a team turns that option on.
+  evidence:
+  - '[code] src/components/common/ClassificationMarking.tsx:49 {showBottom && ( (the bottom banner is built in and switched on with the showBottom option)'
+  - '[code] src/test/src/components/common/ClassificationMarking.test.tsx:38 render(<ClassificationMarking showBottom />); (a unit test proves the bottom banner appears)'
+
+app-no-hidden-fields:
+  plain: This Application has no hidden form fields, and it keeps session details on the server in the database.
+  evidence:
+  - '[code] src/auth.ts:62 strategy: ''database'', (session details stay in the database, not in the page)'
+  - '[verify] grep -rniE "type=.?hidden" src -> no matches (the app has no hidden form fields)'
+
+app-error-handling:
+  plain: This Application's API routes catch errors, write the details to the server log and send the user only a short generic message.
+  evidence:
+  - '[code] src/app/api/error-handling.ts:28 logger.error(`Error processing ${context} request:`, error); (details go to the server log)'
+  - '[code] src/app/api/error-handling.ts:32 return NextResponse.json({ error: ''Error processing request'' }, { status: 500 }); (the user sees only a generic message)'
+  - '[code] src/app/api/protected/delete-account/route.ts:29 return NextResponse.json({ error: ''Internal Server Error'' }, { status: 500 }); (routes that do not use the shared handler also send a generic message)'
+
+app-single-port:
+  plain: The container of This Application has no package manager, runs as a non-root user and opens one port, 3000, for web traffic.
+  evidence:
+  - '[code] infra/cDSO/Dockerfile:152 rm -rf /rootfs/etc/apk (the package manager is removed from the final image)'
+  - '[code] infra/cDSO/Dockerfile:207 USER 1001 (runs as a non-root user)'
+  - '[code] infra/cDSO/Dockerfile:208 EXPOSE 3000 (the only port the image opens)'
+
+app-fresh-image:
+  plain: Each release of This Application is a brand-new container image built from an empty start, so an update replaces the whole app and no older copy stays inside it.
+  evidence:
+  - '[code] infra/cDSO/Dockerfile:178 FROM scratch AS runtime (the final image starts empty)'
+  - '[code] infra/cDSO/Dockerfile:185 COPY --from=builder --chown=1001:0 /app/.next/standalone ./ (only the newly built app is copied in)'
+
+proc-cdso-pipeline:
+  plain: Every release of This Application goes through the cDSO pipeline (the Army's shared build-and-scan service), which builds the image, scans it and sends the results to the security reviewers.
+  evidence:
+  - '[code] infra/cdso.gitlab-ci.yml:2 component: $CI_SERVER_FQDN/cdsov2/cdso/review@main (the cDSO review pipeline)'
+
+proc-cdso-code-scans:
+  plain: The cDSO pipeline scans the code of This Application for insecure patterns with two code scanners (Semgrep and Fortify).
+  evidence:
+  - '[code] cdso_config.yml:24 semgrep: (code pattern scanner settings)'
+  - '[code] cdso_config.yml:67 fortify: (code security scanner settings)'
+
+proc-cdso-web-scan:
+  plain: The cDSO pipeline attacks the running app with a web attack scanner (OWASP ZAP).
+  evidence:
+  - '[code] cdso_config.yml:44 zap: (web attack scanner settings, including the app and database it runs against)'
+
+proc-cdso-gate:
+  plain: A production release waits for the cDSO scan job and for the cDSO security review to be approved.
+  evidence:
+  - '[code] infra/cdso.gitlab-ci.yml:68 needs: [''build-application-container-primus'', ''application-container-scans-primus''] (the production upload waits for the scans)'
+
+proc-coverage:
+  plain: This Application's test command fails if any coverage measure drops below 80 percent, and the pipeline saves a coverage report on every run.
+  evidence:
+  - '[code] vitest.config.ts:20 lines: 80, (the build fails below 80 percent line coverage; functions, branches and statements have the same limit)'
+  - '[code] package.json:22 "test:ci": "vitest run --coverage --reporter=junit --outputFile=junit.xml", (the pipeline runs the tests with coverage)'
+  - '[code] infra/cenith.gitlab-ci.yml:26 path: coverage/cobertura-coverage.xml (the coverage report GitLab keeps for each run)'
+  - '[code] infra/cdso.gitlab-ci.yml:159 sonar.typescript.lcov.reportPaths=coverage/lcov.info (the cDSO code-quality scan reads the same coverage)'
+
+proc-coding-standards:
+  plain: This Application has a written developer guide and a code style checker (ESLint) that the pipeline runs.
+  evidence:
+  - '[doc] documentation/developer-guidelines.md, Code Formatting and Linting (style rules the team and reviewers follow)'
+  - '[code] package.json:13 "lint": "eslint .", (the style checker command)'
+  - '[code] infra/cenith.gitlab-ci.yml:12 npm run lint (the pipeline runs the style checker)'
+
+plat-firewall-approval:
+  plain: Every Army cloud firewall rule, inbound or outbound, needs a port list signed by our security manager and approval from the Army's cloud cyber division.
+  from:
+  - carmy-firewall-approval
+  evidence:
+  - '[inherited] Fulcrum 5 platform: Every Army cloud firewall rule, inbound or outbound, needs a port list signed by our security manager and approval from the Army''s cloud cyber division. Source: Fulcrum 5 STIG evidence, fulcrum-5-terraform docs/stigs/facts.yaml entry carmy-firewall-approval'
+
+# === Fulcrum 5 platform team confirmations ==================================
+
+fulcrum-eams-a-lockout:
+  plain: The Army sign-in service (EAMS-A) locks an account after three failed sign-ins within 15 minutes.
+  evidence:
+  - '[doc] Fulcrum 5 platform team confirmation: the Army sign-in service (EAMS-A) locks a user''s account after three failed sign-ins within 15 minutes.'
+
+fulcrum-log-archive:
+  plain: Logs older than one year are kept in Azure cloud storage.
+  evidence:
+  - '[doc] Fulcrum 5 platform team confirmation: audit logs older than the central log store''s one year are kept in Azure cloud storage.'
+
+fulcrum-ipv6-default:
+  plain: The Fulcrum 5 network uses Azure's default network settings for IPv6.
+  evidence:
+  - '[doc] Fulcrum 5 platform team confirmation: the platform network uses Azure''s default IPv6 settings; no IPv6-specific setting is added.'

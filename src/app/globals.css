@@ -1,0 +1,364 @@
+@import 'tailwindcss';
+
+@theme {
+	--color-custom-dark-gray: #121110;
+	--color-custom-medium-gray: #35353c;
+	--color-custom-transparent-gray: #52525b80;
+	--color-custom-transparent-medium-gray: #4040404d;
+	--color-custom-primary: #34d399;
+
+	--shadow-custom-light: 0px 0px 40px 0px #00000033;
+	--shadow-custom-inside: inset 0px 15px 15px -15px #f9fafb33;
+
+	--translate-20-percent: 20%;
+	--translate-30-percent: 30%;
+	--translate-45-percent: 45%;
+	--translate-60-percent: 60%;
+	--translate-70-percent: 70%;
+	--translate-85-percent: 85%;
+	--translate-90-percent: 90%;
+
+	--radius-4xl: 3rem;
+
+	--container-60-percent: 60%;
+	--container-90-percent: 90%;
+	--container-lg-breakpoint: 600px;
+	--container-xl-breakpoint: 1280px;
+
+	--width-lg-breakpoint: 500px;
+	--width-sm-ellipse: 850px;
+	--width-lg-ellipse: 2000px;
+	--width-sm-globe: 794px;
+	--width-lg-globe: 900px;
+
+	--height-list-item: 600px;
+	--height-sm-ellipse: 650px;
+	--height-lg-ellipse: 1400px;
+	--height-sm-globe: 795px;
+	--height-lg-globe: 900px;
+	--height-10-percent: 10vh;
+	--height-80-percent: 80vh;
+
+	--max-height-90-percent: 90%;
+
+	/* Classification Banner Colors */
+	--color-custom-unclassified: #0e7a3c;
+	--color-custom-cui: #502b85;
+	--color-custom-classified: #b48bff;
+	--color-custom-confidential: #043ac7;
+	--color-custom-secret: #fd214d;
+	--color-custom-top-secret: #fd6d02;
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+	*,
+	::after,
+	::before,
+	::backdrop,
+	::file-selector-button {
+		border-color: var(--color-gray-200, currentcolor);
+	}
+
+	/* Tailwind v4 leaves buttons on the default cursor. Everything clickable gets a pointer. */
+	a[href],
+	button:not(:disabled),
+	[role='button']:not([aria-disabled='true']),
+	[role='tab'],
+	summary,
+	select:not(:disabled),
+	label:has(> input[type='radio']:not(:disabled)),
+	label:has(> input[type='checkbox']:not(:disabled)),
+	input[type='radio']:not(:disabled),
+	input[type='checkbox']:not(:disabled),
+	input[type='submit']:not(:disabled),
+	input[type='button']:not(:disabled),
+	::file-selector-button {
+		cursor: pointer;
+	}
+
+	button:disabled,
+	select:disabled,
+	input:disabled {
+		cursor: not-allowed;
+	}
+}
+
+body {
+	height: 100%;
+	min-height: 100vh;
+	width: 100vw;
+	overflow-x: hidden;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	color: white;
+}
+
+.main-background {
+	background: linear-gradient(175.3deg, #121110 3.8%, #35353c 135.73%);
+	background-attachment: fixed;
+}
+
+@supports (-webkit-touch-callout: none) {
+	.main-background {
+		background-attachment: scroll;
+		background-size: cover;
+		background-clip: border-box;
+		-webkit-background-clip: border-box;
+	}
+}
+
+/* Custom Animations */
+.skeleton-background {
+	background: linear-gradient(90deg, #40404050, #5f5f5f50, #40404050);
+	background-size: 200% 100%;
+	animation: skeleton-loading 3s infinite linear;
+}
+
+@keyframes skeleton-loading {
+	0% {
+		background-position: 200% 0;
+	}
+	100% {
+		background-position: -200% 0;
+	}
+}
+
+.backdrop-bloom {
+	height: 1px;
+	width: 1px;
+	border-radius: 100%;
+	box-shadow: 0px 0px 250px 250px #34d39915;
+	animation: bloom 1s ease-in-out;
+	-moz-animation: bloom 1s ease-in-out;
+	-webkit-animation: bloom 1s ease-in-out;
+}
+
+@keyframes bloom {
+	from {
+		box-shadow: 0px 0px 0px 0px #34d39915;
+	}
+	to {
+		box-shadow: 0px 0px 250px 250px #34d39915;
+	}
+}
+
+.fade-in {
+	animation: fadeIn 0.5s ease-in-out;
+	-moz-animation: fadeIn 0.5s ease-in-out;
+	-webkit-animation: fadeIn 0.5s ease-in-out;
+}
+
+@keyframes fadeIn {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+/* Custom Toastify Styles */
+:root {
+	--toastify-color-dark: #2d2d31 !important;
+	--toastify-color-success: #34d399 !important;
+	--toastify-color-error: #f87171 !important;
+}
+
+.Toastify__toast-theme--dark {
+	box-shadow: 0 0 20px 0px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Custom Inlines */
+.color-scheme-dark {
+	color-scheme: dark;
+}
+
+/* Custom Popover Styles */
+.popover-content {
+	position: absolute;
+	z-index: 40;
+	transition: all 0.3s ease-in-out;
+	pointer-events: none;
+	opacity: 0;
+	top: var(--popover-top, auto);
+	bottom: var(--popover-bottom, auto);
+	left: var(--popover-left, auto);
+	right: var(--popover-right, auto);
+	transform: var(--popover-transform, none);
+}
+
+.popover-content.active {
+	pointer-events: auto;
+	opacity: 1;
+}
+
+/* ================================================================
+   ODS design language: tokens, motion and texture
+   Components that use these live in src/components/ui (see its README).
+   ================================================================ */
+
+@theme {
+	/* Color. Text tones on black: white (primary), white/70-80 (body), ods-muted (secondary). */
+	--color-ods-black: #050506; /* page background */
+	--color-ods-ink: #0b0b0d; /* raised panels */
+	--color-ods-muted: #8a8a93; /* secondary text */
+	--color-ods-accent: #0038a8; /* XVIII Blue: fills, hovers, glows */
+	--color-ods-accent-text: #5b8cff; /* XVIII Blue tint, readable as small text on black */
+
+	/* Letter spacing. Used as tracking-ods-* utilities. */
+	--tracking-ods-label: 0.3em; /* mono labels, eyebrows, index numbers */
+	--tracking-ods-wide: 0.25em; /* buttons and small mono UI text */
+	--tracking-ods-tag: 0.2em; /* tags and chips */
+	--tracking-ods-display: -0.04em; /* large light headlines */
+
+	/* Motion */
+	--animate-ods-rise: ods-rise 1s cubic-bezier(0.16, 1, 0.3, 1) both;
+	--animate-ods-fade: ods-fade 1.2s ease-out both;
+	--animate-ods-pan: ods-pan 30s linear infinite;
+	--animate-ods-scan: ods-scan 6s linear infinite;
+	--animate-ods-scroll: ods-scroll 2.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+	--animate-ods-pulse: ods-pulse 2.4s ease-in-out infinite;
+	--animate-ods-page: ods-page 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes ods-rise {
+	from {
+		opacity: 0;
+		transform: translateY(28px);
+		filter: blur(8px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+		filter: blur(0);
+	}
+}
+
+@keyframes ods-fade {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes ods-pan {
+	from {
+		background-position: 0 0;
+	}
+	to {
+		background-position: 64px 64px;
+	}
+}
+
+@keyframes ods-scan {
+	from {
+		transform: translateY(-100%);
+	}
+	to {
+		transform: translateY(100vh);
+	}
+}
+
+/* Hero scroll cue: a short bar slides down its track, then fades out */
+@keyframes ods-scroll {
+	0% {
+		transform: translateY(-100%);
+		opacity: 0;
+	}
+	15% {
+		opacity: 1;
+	}
+	75% {
+		opacity: 1;
+	}
+	100% {
+		transform: translateY(250%);
+		opacity: 0;
+	}
+}
+
+@keyframes ods-pulse {
+	0%,
+	100% {
+		opacity: 0.35;
+	}
+	50% {
+		opacity: 1;
+	}
+}
+
+@keyframes ods-page {
+	from {
+		opacity: 0;
+		transform: translateY(12px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+/* Fine engineering grid used behind hero / sections */
+.ods-grid {
+	background-image:
+		linear-gradient(to right, #ffffff0a 1px, transparent 1px), linear-gradient(to bottom, #ffffff0a 1px, transparent 1px);
+	background-size: 64px 64px;
+}
+
+/* Film grain-ish vignette over the hero video */
+.ods-vignette {
+	background:
+		radial-gradient(ellipse at center, transparent 0%, #050506b3 70%, #050506 100%),
+		linear-gradient(to bottom, #05050659 0%, transparent 18%, transparent 60%, #050506 100%);
+}
+
+/* Scroll reveal: elements start hidden, Reveal component adds .is-visible */
+.ods-reveal {
+	opacity: 0;
+	transform: translateY(32px);
+	filter: blur(6px);
+	transition:
+		opacity 1s cubic-bezier(0.16, 1, 0.3, 1),
+		transform 1s cubic-bezier(0.16, 1, 0.3, 1),
+		filter 1s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ods-reveal.is-visible {
+	opacity: 1;
+	transform: none;
+	filter: none;
+}
+
+/* Hover underline for nav + text links */
+.ods-link {
+	background-image: linear-gradient(currentColor, currentColor);
+	background-size: 0% 1px;
+	background-position: 0 100%;
+	background-repeat: no-repeat;
+	transition: background-size 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ods-link:hover,
+.ods-link[aria-current='page'] {
+	background-size: 100% 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.ods-reveal {
+		opacity: 1;
+		transform: none;
+		filter: none;
+		transition: none;
+	}
+}

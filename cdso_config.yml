@@ -1,0 +1,119 @@
+security_group: "xviii_ods" # This creates artifacts for our ISSM at  https://code.levelup.cce.af.mil/cdsov2/security/xviii_ods/review
+organization: "XVIII_ABC_ODS" # This just puts our name on artifact labels
+deployment_level: DEVELOPMENT
+
+primus_sdd:
+   project_type: "sdd"
+   sdd_path: sdd.md
+
+# primus_sdd-ta:
+#    project_type: "tenant-agreement"
+#    tenant_agreement_path: tenant-agreement.md
+   
+primus:
+ project_type: application-container
+ connection_context: EXTERNAL
+ container_lifespan: PERSISTENT
+ dockerfile_folder: ./infra/cDSO/
+ build_context: .
+ container_spec:
+  root_user: ''
+  non_minimized: ''
+ hadolint:
+  ignores: []
+ semgrep:
+  exclusions:
+   - app.rules.community.typescript.react.portability.i18next.jsx-not-internationalized
+   - app.rules.community.typescript.react.best-practice.react-props-spreading
+   - app.rules.community.generic.ci.audit.changed-semgrepignore
+   - app.rules.community.json.npm.security.package-dependencies-check
+   - app.rules.community.dockerfile.best-practice.missing-image-version
+  ignore:
+   - ./coverage/*
+   - ./src/test/*
+ trufflehog:
+  false_positives: []
+  excluded_files:
+   - cdso_config.yml
+   - docker-compose.yml
+   - infra/cenith.gitlab-ci.yml
+   - infra/cdso.gitlab-ci.yml
+   - .gitlab-ci.yml
+   - documentation/stigs/current_checklists/asd_stig_checklist_template.cklb
+   - documentation/stigs/historic
+ zap:
+  debug: 'true'
+  service_ports:
+   - 5432
+  scanned_image_variables:
+   DATABASE_URL: postgres://postgres:postgres@db:5432/primus
+   AUTH_URL: http://localhost:3000
+   AUTH_SECRET: p1YbagoRhUm8h4uBCw/AdZjpjxK2cdWJPAs49D4dSss=
+   NEXT_PUBLIC_PROVIDER_ID: keycloak
+   PROVIDER_NAME: Keycloak
+   PROVIDER_CLIENT_ID: nexttest
+   PROVIDER_CLIENT_SECRET: AcLEzuugbpfVvtC6SbmYRuHIgBb2BhI4
+   PROVIDER_ISSUER: http://keycloak:8080/realms/TestRealm
+   NODE_ENV: production
+  gitlab_services:
+   - name: registry.levelup.cce.af.mil/cdso/containers/base-registry/postgres:16.6.5
+     alias: db
+     variables:
+      POSTGRES_DB: primus
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+  wait: 10
+  mitigations: {}
+ fortify:
+  scan_args: []
+  mitigations: {}
+
+ mitigations:
+  - CVE-2026-85091: >-
+      Vulnerability Response: Mitigated
+      Description: Upstream Alpine image does not have a patch as of 24SEP26.
+      Mitigation: Awaiting upstream Alpine fix. Image is rebuilt weekly and will pick up the patch once released.
+  - CVE-2024-9410: >-
+      Vulnerability Response: False Positive
+      Description: Ada.cx's Sentry configuration allowed for blind server-side request forgeries (SSRF) through the use of a data scraping endpoint. Sentry is not used within our application.
+      Mitigation: Not applicable; Sentry is not a dependency of our application.
+  - CVE-2026-119586: >-
+      Vulnerability Response: False Positive
+      Description: The flaw is in the SQLite command-line shell's .recover command. The image contains only Alpine's sqlite-libs package (libsqlite3.so, a dependency of nodejs); the sqlite3 shell ships in the separate sqlite package, which is not installed. The runtime image is built from scratch and has no shell.
+      Mitigation: Not applicable; the vulnerable sqlite3 CLI binary is not present in the image.
+  - CVE-2026-119591: >-
+      Vulnerability Response: POA&M
+      Description: SQLite stack exhaustion in countOfViewOptimization(), fixed upstream in 3.54.0. Alpine 3.24 ships sqlite-libs 3.53.4-r0 with no patched build as of 03DEC26. libsqlite3 is present only because Alpine's nodejs links it for node:sqlite; the application uses PostgreSQL through Prisma, never imports node:sqlite and never opens SQLite databases, so the attacker-supplied database or SQL the exploit needs cannot reach the library.
+      Mitigation: Awaiting the Alpine 3.24 sqlite-libs update. The image runs apk upgrade and is rebuilt weekly, so it will pick up the fix once released.
+  - CVE-2026-119379: >-
+      Vulnerability Response: POA&M
+      Description: SQLite session-extension heap overflow in sqlite3changeset_apply(), fixed upstream in 3.54.0. Alpine 3.24 ships sqlite-libs 3.53.4-r0 with no patched build as of 03DEC26. libsqlite3 is present only because Alpine's nodejs links it for node:sqlite; the application uses PostgreSQL through Prisma, never imports node:sqlite and never applies SQLite changesets.
+      Mitigation: Awaiting the Alpine 3.24 sqlite-libs update. The image runs apk upgrade and is rebuilt weekly, so it will pick up the fix once released.
+  - CVE-2026-119375: >-
+      Vulnerability Response: POA&M
+      Description: SQLite uninitialized page-cache read via a crafted WAL file, fixed upstream in 3.54.0. Alpine 3.24 ships sqlite-libs 3.53.4-r0 with no patched build as of 03DEC26. libsqlite3 is present only because Alpine's nodejs links it for node:sqlite; the application uses PostgreSQL through Prisma and never opens SQLite databases or WAL files.
+      Mitigation: Awaiting the Alpine 3.24 sqlite-libs update. The image runs apk upgrade and is rebuilt weekly, so it will pick up the fix once released.
+  - CVE-2026-119376: >-
+      Vulnerability Response: POA&M
+      Description: SQLite stack exhaustion via chained COLLATE operators, fixed upstream in 3.54.0. Alpine 3.24 ships sqlite-libs 3.53.4-r0 with no patched build as of 03DEC26. libsqlite3 is present only because Alpine's nodejs links it for node:sqlite; the application uses PostgreSQL through Prisma and never runs SQL against SQLite.
+      Mitigation: Awaiting the Alpine 3.24 sqlite-libs update. The image runs apk upgrade and is rebuilt weekly, so it will pick up the fix once released.
+  - CVE-2026-119374: >-
+      Vulnerability Response: POA&M
+      Description: SQLite FTS5 heap overflow in fts5DoSecureDelete(), fixed upstream in 3.54.0. Alpine 3.24 ships sqlite-libs 3.53.4-r0 with no patched build as of 03DEC26. libsqlite3 is present only because Alpine's nodejs links it for node:sqlite; the application uses PostgreSQL through Prisma and never opens SQLite databases.
+      Mitigation: Awaiting the Alpine 3.24 sqlite-libs update. The image runs apk upgrade and is rebuilt weekly, so it will pick up the fix once released.
+  - CVE-2026-119378: >-
+      Vulnerability Response: POA&M
+      Description: SQLite R-Tree use-after-free via the %_node shadow table, fixed upstream in 3.54.0. Alpine 3.24 ships sqlite-libs 3.53.4-r0 with no patched build as of 03DEC26. libsqlite3 is present only because Alpine's nodejs links it for node:sqlite; the application uses PostgreSQL through Prisma and never opens SQLite databases.
+      Mitigation: Awaiting the Alpine 3.24 sqlite-libs update. The image runs apk upgrade and is rebuilt weekly, so it will pick up the fix once released.
+  - CVE-2026-119373: >-
+      Vulnerability Response: POA&M
+      Description: SQLite FTS5 heap overflow in fts5MergeRowidLists(), fixed upstream in 3.54.0. Alpine 3.24 ships sqlite-libs 3.53.4-r0 with no patched build as of 03DEC26. libsqlite3 is present only because Alpine's nodejs links it for node:sqlite; the application uses PostgreSQL through Prisma and never creates or queries FTS5 tables.
+      Mitigation: Awaiting the Alpine 3.24 sqlite-libs update. The image runs apk upgrade and is rebuilt weekly, so it will pick up the fix once released.
+  - CVE-2026-119371: >-
+      Vulnerability Response: POA&M
+      Description: SQLite stack exhaustion via chained common table expressions, fixed upstream in 3.54.0. Alpine 3.24 ships sqlite-libs 3.53.4-r0 with no patched build as of 03DEC26. libsqlite3 is present only because Alpine's nodejs links it for node:sqlite; the application uses PostgreSQL through Prisma and never runs SQL against SQLite.
+      Mitigation: Awaiting the Alpine 3.24 sqlite-libs update. The image runs apk upgrade and is rebuilt weekly, so it will pick up the fix once released.
+  - CVE-2026-119372: >-
+      Vulnerability Response: POA&M
+      Description: SQLite FTS3/FTS4 use-after-free in fts3BestSnippet(), fixed upstream in 3.54.0. Alpine 3.24 ships sqlite-libs 3.53.4-r0 with no patched build as of 03DEC26. libsqlite3 is present only because Alpine's nodejs links it for node:sqlite; the application uses PostgreSQL through Prisma and never creates or queries FTS tables.
+      Mitigation: Awaiting the Alpine 3.24 sqlite-libs update. The image runs apk upgrade and is rebuilt weekly, so it will pick up the fix once released.

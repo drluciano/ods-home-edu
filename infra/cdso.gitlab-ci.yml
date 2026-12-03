@@ -1,0 +1,160 @@
+include:
+ - component: $CI_SERVER_FQDN/cdsov2/cdso/review@main
+   inputs:
+    name: primus
+    pipeline_type: application-container
+ - component: $CI_SERVER_FQDN/cdsov2/cdso/review@main
+   inputs:
+    name: primus
+    pipeline_type: "sdd"
+
+.sonarqube:needs:
+ needs: ['unit-tests']
+
+validate-deployment-cdso:
+ extends: validate-deployment
+ image:
+  name: ${AZURE_CLI_IMAGE}
+  entrypoint: [""]
+ tags: [cdso]
+ needs: ['prepare-deployment-tools']
+ script:
+  - az version --output json
+  - .deployment-tools/oras version
+  - python3 -m unittest discover -s infra/deployment -p 'test_*.py' -v
+ rules:
+  - if: $CI_SERVER_HOST == 'code.levelup.cce.af.mil' || $CI_SERVER_HOST == 'code.cdso.army.mil'
+
+# Promote the image cDSO built and scanned (no rebuild). Runs only on tag pipelines:
+# cDSO's clean job deletes the image from the project registry on untagged runs.
+# oras copies the manifest by digest, so ACR gets the exact image cDSO validated.
+prepare-deployment-tools:
+ stage: .pre
+ image:
+  name: ${ORAS_IMAGE}
+  entrypoint: [""]
+ tags: [cdso]
+ needs: []
+ script:
+  - mkdir -p .deployment-tools
+  - cp "$(command -v oras)" .deployment-tools/oras
+ artifacts:
+  paths: [.deployment-tools/oras]
+  expire_in: 7 days
+
+.promote-to-acr:
+ stage: deliver
+ image:
+  name: ${AZURE_CLI_IMAGE}
+  entrypoint: [""]
+ timeout: 30 minutes
+ interruptible: false
+ allow_failure: false
+ resource_group: fulcrum-primus-${ENV_TAG}
+ environment:
+  name: ${ENV_TAG}/primus
+ variables:
+  FULCRUM_LIVE_DEPLOYMENT_ENABLED: "true"
+  CI_DEBUG_TRACE: "false"
+  CI_DEBUG_SERVICES: "false"
+ tags:
+  - cdso
+ rules:
+  - if: $CI_COMMIT_TAG
+    when: manual
+ script:
+  - export PATH="$CI_PROJECT_DIR/.deployment-tools:$PATH"
+  - python3 infra/deployment/deploy.py check primus
+  - test -n "${primus_IMAGE_LOCATION}" || { echo "primus_IMAGE_LOCATION not set by cDSO build job"; exit 1; }
+  - test -n "${ACR_REGISTRY}" || { echo "ACR_REGISTRY not set"; exit 1; }
+  - echo "${CI_REGISTRY_PASSWORD}" | oras login "${CI_REGISTRY}" -u "${CI_REGISTRY_USER}" --password-stdin
+  - echo "${AZURE_CLIENT_SECRET}" | oras login "${ACR_REGISTRY}" -u "${AZURE_CLIENT_ID}" --password-stdin
+  # Pin the source by digest so the tag cannot move between resolve and copy
+  - SOURCE_DIGEST=$(oras resolve "${primus_IMAGE_LOCATION}")
+  - SOURCE_REF="${primus_IMAGE_LOCATION%:*}@${SOURCE_DIGEST}"
+  # digest.txt is the cDSO build job's Kaniko digest, the one sent to the scans
+  - |
+   if [ -f digest.txt ] && [ "$(cat digest.txt)" != "${SOURCE_DIGEST}" ]; then
+     echo "Registry digest ${SOURCE_DIGEST} does not match cDSO build digest $(cat digest.txt)"
+     exit 1
+   fi
+  # Keep previous alias manifest tagged before moving test/prod (ACR retention deletes untagged images).
+  - PREVIOUS_ALIAS_DIGEST=$(oras resolve "${ACR_REGISTRY}/primus:${ENV_TAG}")
+  - oras tag "${ACR_REGISTRY}/primus@${PREVIOUS_ALIAS_DIGEST}" "before-${CI_JOB_ID}"
+  - TARGET="${ACR_REGISTRY}/primus:${CI_COMMIT_TAG}"
+  - oras cp "${SOURCE_REF}" "${TARGET},${ENV_TAG}"
+  - TARGET_DIGEST=$(oras resolve "${TARGET}")
+  - test "${SOURCE_DIGEST}" = "${TARGET_DIGEST}" || { echo "Digest mismatch ${SOURCE_DIGEST} != ${TARGET_DIGEST}"; exit 1; }
+  - |
+   cat > promote.env << EOF
+   SOURCE_IMAGE=${SOURCE_REF}
+   IMAGE_LOCATION=${TARGET}
+   IMAGE_ALIAS=${ACR_REGISTRY}/primus:${ENV_TAG}
+   IMAGE_DIGEST=${TARGET_DIGEST}
+   PREVIOUS_ALIAS_IMAGE=${ACR_REGISTRY}/primus@${PREVIOUS_ALIAS_DIGEST}
+   RECOVERY_TAG=before-${CI_JOB_ID}
+   EOF
+  - python3 infra/deployment/deploy.py deploy primus
+ artifacts:
+  when: always
+  reports:
+   dotenv: promote.env
+  paths:
+   - promote.env
+   - deployment-result.json
+  expire_in: 1 year
+
+push-to-test-acr:
+ extends: .promote-to-acr
+ needs: ['build-application-container-primus', 'prepare-deployment-tools', 'validate-deployment-cdso']
+ variables:
+  ACR_REGISTRY: ${ACR_TEST}
+  ENV_TAG: 'test'
+
+push-to-prod-acr:
+ extends: .promote-to-acr
+ # Wait for the cDSO review/authorization (security MR approved) before prod
+ needs: ['build-application-container-primus', 'application-container-scans-primus', 'prepare-deployment-tools', 'validate-deployment-cdso']
+ # cDSO skips the security MR and authorization job for tags containing these
+ # keywords (review tool context.py), so the scans job passes without approval
+ rules:
+  - if: $CI_COMMIT_TAG =~ /test|rc|beta|dev/
+    when: never
+  - if: $CI_COMMIT_TAG
+    when: manual
+ variables:
+  ACR_REGISTRY: ${ACR_PROD}
+  ENV_TAG: 'prod'
+
+variables:
+ FULCRUM_LIVE_DEPLOYMENT_ENABLED: "false"
+ AZURE_CLI_IMAGE: registry.levelup.cce.af.mil/cdsov2/containers/approved-tool/azure-cli:v2.92.0@sha256:0542531bc3b4e09b5fddf6abebbde5aea8b009412d8d30486cc8f9ee185a18b4
+ # these first three variables are the required minimum variables for container pipelines
+ DOCKERFILE_FOLDER: infra/cDSO
+
+ # Image used by the deliver jobs to copy the cDSO-built image to ACR
+ ORAS_IMAGE: ${CI_REGISTRY}/${CDSO_BASE}/containers/approved-tool/oras:1.3.6@sha256:b461bda2e733ce922dde72b0186f33bce3c6ec25314ac6d482c7cc25423e6b67
+
+ DATABASE_URL: postgres://postgres:postgres@db:5432/primus
+ AUTH_URL: http://localhost:3000
+ AUTH_SECRET: p1YbagoRhUm8h4uBCw/AdZjpjxK2cdWJPAs49D4dSss=
+ NEXT_PUBLIC_PROVIDER_ID: 'keycloak'
+ PROVIDER_NAME: 'Keycloak'
+ PROVIDER_CLIENT_ID: nexttest
+ PROVIDER_CLIENT_SECRET: AcLEzuugbpfVvtC6SbmYRuHIgBb2BhI4
+ PROVIDER_ISSUER: http://keycloak:8080/realms/TestRealm
+
+ # Increased visibility while deploying to pipeline
+ DEBUG_SYFT_GRYPE: 'True'
+ BUILD_CONTAINER_DEBUG: true
+ CI_DEBUG_SERVICES: true
+
+ # Used for Postgres db
+ NMAP_HOST_TIMEOUT: 300 # Up timeout to 5 minutes for nmap
+
+ SQ_PROPERTIES: |
+  sonar.language=ts
+  sonar.sources=src
+  sonar.tests=src/test
+  sonar.typescript.lcov.reportPaths=coverage/lcov.info
+  sonar.exclusions=**/node_modules/**,**/build/**,**/dist/**,**/*.test.*,**/*.spec.*,infra/**,**/test/**,**/cypress/**,**/prisma/***

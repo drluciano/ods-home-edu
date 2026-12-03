@@ -1,0 +1,307 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Sample {
+  id     Int      @id @default(autoincrement())
+  weight Float    @db.DoublePrecision
+  date   DateTime @db.Timestamp(6)
+  notes  String?
+
+  @@map("samples")
+}
+
+// Note: These 3 tables have certain model and field name expectations by the Prisma
+// connector for NextAuth. Using @map and @@map to adjust.
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime? @map("email_verified")
+  image         String?
+  accounts      Account[]
+  sessions      Session[]
+
+  // Set from the CAC/PIV certificate once that sign-in exists. Roles never come from the identity provider.
+  edipi String? @unique
+
+  roles             UserRole[]         @relation("UserRoles")
+  rolesGranted      UserRole[]         @relation("RoleGrants")
+  applications      Application[]
+  applicationEvents ApplicationEvent[]
+  problems          Problem[]
+  problemEvents     ProblemEvent[]
+
+  isActive Boolean @default(true) @map("is_active")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
+model Account {
+  userId            String  @map("user_id")
+  type              String
+  provider          String
+  providerAccountId String  @map("provider_account_id")
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  sessionToken String   @unique @map("session_token")
+  userId       String   @map("user_id")
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("sessions")
+}
+
+// ---------------------------------------------------------------------------
+// Roles and permissions
+// Roles live in our own tables so they stay independent of the identity provider
+// (Keycloak today, CAC/PIV later). The code checks permissions, never role names:
+// see src/access/permissions.ts for the role -> permission mapping.
+// ---------------------------------------------------------------------------
+
+model Role {
+  id          String     @id @default(cuid())
+  name        String     @unique // e.g. problem-manager, interviewer
+  label       String
+  description String?
+  users       UserRole[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("roles")
+}
+
+model UserRole {
+  userId      String  @map("user_id")
+  roleId      String  @map("role_id")
+  grantedById String? @map("granted_by_id") // null when granted by the local bootstrap script
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user      User  @relation("UserRoles", fields: [userId], references: [id], onDelete: Cascade)
+  role      Role  @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  grantedBy User? @relation("RoleGrants", fields: [grantedById], references: [id], onDelete: SetNull)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+// ---------------------------------------------------------------------------
+// Cohort applications
+// ---------------------------------------------------------------------------
+
+enum ApplicationStatus {
+  SUBMITTED
+  IN_REVIEW
+  INTERVIEW
+  SELECTED
+  NOT_SELECTED
+  WITHDRAWN
+}
+
+enum RecordEventType {
+  SUBMITTED
+  STATUS_CHANGED
+  NOTE_ADDED
+  WITHDRAWN
+}
+
+// An application window. A cohort is open while now is between opensAt and closesAt.
+// Windows may not overlap, so at most one cohort takes applications at a time.
+model Cohort {
+  id       String    @id @default(cuid())
+  slug     String    @unique
+  name     String
+  opensAt  DateTime  @map("opens_at")
+  closesAt DateTime  @map("closes_at")
+  startsOn DateTime? @map("starts_on") // when training begins, if known
+  tracks   String[]  @default([]) // track names from site.ts that this cohort accepts
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  applications Application[]
+
+  @@index([opensAt, closesAt])
+  @@map("cohorts")
+}
+
+model Application {
+  id         String            @id @default(cuid())
+  reference  String            @unique // ODS-XXXXXXXX shown to the applicant
+  userId     String            @map("user_id")
+  cohortId   String            @map("cohort_id")
+  fullName   String            @map("full_name")
+  rank       String
+  mos        String
+  unit       String
+  email      String
+  phone      String?
+  track      String // validated against site.ts, stored as text so renaming a track needs no migration
+  experience String
+  links      String?
+  statement  String
+  status     ApplicationStatus @default(SUBMITTED)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Restrict until retention rules are decided: an account with an application cannot be deleted.
+  user   User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  cohort Cohort             @relation(fields: [cohortId], references: [id], onDelete: Restrict)
+  events ApplicationEvent[]
+
+  @@unique([userId, cohortId]) // one application per person per cohort
+  @@index([cohortId, status])
+  @@map("applications")
+}
+
+// Append-only history. Never updated or deleted by the app.
+model ApplicationEvent {
+  id            String             @id @default(cuid())
+  applicationId String             @map("application_id")
+  actorId       String             @map("actor_id")
+  type          RecordEventType
+  fromStatus    ApplicationStatus? @map("from_status")
+  toStatus      ApplicationStatus? @map("to_status")
+  note          String? // internal, never shown to the applicant
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  actor       User        @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([applicationId, createdAt])
+  @@map("application_events")
+}
+
+// ---------------------------------------------------------------------------
+// Problem submissions
+// ---------------------------------------------------------------------------
+
+enum ProblemStatus {
+  SUBMITTED // waiting for a first look
+  IN_REVIEW // checked against CG priorities and ODS scope
+  SCOPING // is there enough here to invest in?
+  SELECTED // ODS starts discovery and framing
+  DECLINED
+  WITHDRAWN
+}
+
+model Problem {
+  id           String        @id @default(cuid())
+  reference    String        @unique // PRB-XXXXXXXX shown to the submitter
+  submitterId  String        @map("submitter_id")
+  title        String
+  directorate  String
+  dutyPosition String        @map("duty_position")
+  isPrimaryPoc Boolean       @map("is_primary_poc")
+  pocName      String?       @map("poc_name")
+  pocEmail     String?       @map("poc_email")
+  description  String // the problem and its pain points
+  affected     String
+  frequency    String
+  impact       String
+  workaround   String
+  systems      String?
+  commercial   String?
+  comments     String?
+  status       ProblemStatus @default(SUBMITTED)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  submitter User           @relation(fields: [submitterId], references: [id], onDelete: Restrict)
+  events    ProblemEvent[]
+
+  @@index([status])
+  @@index([submitterId])
+  @@map("problems")
+}
+
+// Append-only history. Never updated or deleted by the app.
+model ProblemEvent {
+  id            String          @id @default(cuid())
+  problemId     String          @map("problem_id")
+  actorId       String          @map("actor_id")
+  type          RecordEventType
+  fromStatus    ProblemStatus?  @map("from_status")
+  toStatus      ProblemStatus?  @map("to_status")
+  note          String? // internal, managers only
+  submitterNote String?         @map("submitter_note") // shown to the submitter
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  problem Problem @relation(fields: [problemId], references: [id], onDelete: Restrict)
+  actor   User    @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([problemId, createdAt])
+  @@map("problem_events")
+}
+
+// ---------------------------------------------------------------------------
+// Product portfolio, edited by portfolio managers in /manage/portfolio
+// ---------------------------------------------------------------------------
+
+enum ProductCategory {
+  SOFTWARE
+  PLATFORM
+  DATA
+}
+
+enum ProductStatus {
+  PRODUCTION
+  PILOT
+  IN_DEVELOPMENT
+}
+
+model Product {
+  id        String          @id @default(cuid())
+  slug      String          @unique
+  name      String
+  category  ProductCategory
+  status    ProductStatus
+  summary   String
+  tags      String[]        @default([])
+  sortOrder Int             @default(0) @map("sort_order")
+  published Boolean         @default(true)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([published, sortOrder])
+  @@map("products")
+}
